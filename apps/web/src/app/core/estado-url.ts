@@ -10,7 +10,9 @@ export interface Ponto {
 }
 
 export const MODOS_ROTA: readonly ModoRota[] = ['auto', 'pedestre', 'bicicleta'];
-export type RaioKm = 30 | 100;
+export const RAIOS_KM = [0.5, 1, 2, 5, 30, 100] as const;
+export type RaioKm = (typeof RAIOS_KM)[number];
+export const RAIO_PADRAO: RaioKm = 0.5;
 
 /** Tudo que a URL descreve: recarregar a página reconstrói a tela a partir disto. */
 export interface EstadoRota {
@@ -27,7 +29,7 @@ export interface EstadoRota {
   q: string;
   /** Visão `perto`: ponto de consulta (4 casas decimais, ver `arredondarCoord`). */
   ponto: Ponto | null;
-  /** Visão `perto`: raio da busca em km. */
+  /** Visão `perto`: raio da busca em km (ex.: 0.5 = 500 m). */
   raio: RaioKm;
   /** Visão `perto`: nome do lugar buscado (bairro ou endereço); vazio quando o ponto veio do GPS ou do mapa. */
   onde: string;
@@ -38,8 +40,8 @@ export interface EstadoRota {
   /** Camada de setores censitários ligada. */
   setores: boolean;
   /**
-   * Pesquisa por tipo de unidade (visões mg/macro/regiao, ADR 0010): TP_UNIDADE do CNES.
-   * O critério é o tema; `min` (inclusivo) e `max` (exclusivo) limitam o valor no município.
+- Pesquisa por tipo de unidade (visões mg/macro/regiao, ADR 0010): TP_UNIDADE do CNES.
+- O critério é o tema; `min` (inclusivo) e `max` (exclusivo) limitam o valor no município.
    */
   tipo: number | null;
   min: number | null;
@@ -55,7 +57,7 @@ export const ESTADO_INICIAL: EstadoRota = {
   rede: 'todas',
   q: '',
   ponto: null,
-  raio: 30,
+  raio: RAIO_PADRAO,
   onde: '',
   modoRota: null,
   de: null,
@@ -83,6 +85,12 @@ function lerPonto(lat: string | null, lon: string | null): Ponto | null {
   const lo = Number(lon);
   if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return null;
   return { lat: arredondarCoord(la), lon: arredondarCoord(lo) };
+}
+
+function lerRaio(v: string | null): RaioKm {
+  if (v === null || v.trim() === '') return RAIO_PADRAO;
+  const n = Number(v);
+  return (RAIOS_KM as readonly number[]).includes(n) ? (n as RaioKm) : RAIO_PADRAO;
 }
 
 function lerNumero(v: string | null): number | null {
@@ -139,9 +147,8 @@ export function parseRota(url: string): EstadoRota {
     return {
       ...base,
       visao: 'perto',
-      q: '',
       ponto: lerPonto(params.get('lat'), params.get('lon')),
-      raio: params.get('raio') === '100' ? 100 : 30,
+      raio: lerRaio(params.get('raio')),
       onde: (params.get('onde') ?? '').trim().slice(0, 80),
     };
   }
@@ -178,7 +185,7 @@ export function montarUrl(e: EstadoRota): string {
   if (e.visao === 'perto' && e.ponto) {
     params.set('lat', String(arredondarCoord(e.ponto.lat)));
     params.set('lon', String(arredondarCoord(e.ponto.lon)));
-    if (e.raio === 100) params.set('raio', '100');
+    if (e.raio !== RAIO_PADRAO) params.set('raio', String(e.raio));
     if (e.onde.trim()) params.set('onde', e.onde.trim());
   }
   if (e.visao === 'estabelecimento' && e.modoRota) {
@@ -194,7 +201,7 @@ export function montarUrl(e: EstadoRota): string {
   }
   if (usaFiltros && e.cat) params.set('cat', e.cat);
   if (usaFiltros && e.rede !== 'todas') params.set('rede', e.rede);
-  if (usaFiltros && e.visao !== 'perto' && e.q.trim()) params.set('q', e.q.trim());
+  if (usaFiltros && e.q.trim()) params.set('q', e.q.trim());
   // A vírgula de `de=lat,lon` é legal em query string; deixa a URL legível.
   const s = params.toString().replace(/%2C/gi, ',');
   return s ? `${caminho}?${s}` : caminho;

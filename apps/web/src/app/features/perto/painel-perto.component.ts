@@ -3,10 +3,14 @@ import { CATEGORIAS, categoria, situacaoFuncionamento, type ProximoDTO } from '@
 import { distancia, numero } from '../../shared/formatadores';
 import { BuscaLugarComponent } from '../mapa/busca-lugar.component';
 import { descreverMudanca, rotuloSituacao } from '../../shared/situacao';
-import { EstadoService, naturezaNaRede } from '../../core/estado.service';
+import { EstadoService } from '../../core/estado.service';
+import { RAIOS_KM, type RaioKm } from '../../core/estado-url';
 
+export function formatarRaio(km: RaioKm): string {
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km} km`;
+}
 
-/** Painel "Perto de mim": estabelecimentos mais próximos de um ponto (GET /api/estabelecimentos/proximos). */
+/** Painel "Perto de mim": estabelecimentos dentro de um raio a partir de um ponto (GET /api/estabelecimentos/proximos). */
 @Component({
   selector: 'app-painel-perto',
   imports: [BuscaLugarComponent],
@@ -35,7 +39,7 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
         @if (loc.status() === 'buscando') {
           <p><span class="giro" aria-hidden="true"></span> Buscando sua localização…</p>
         } @else {
-          <p>Para listar os estabelecimentos mais próximos, informe onde você está.</p>
+          <p>Para listar os estabelecimentos dentro do raio, informe onde você está.</p>
         }
         @if (loc.erro(); as e) {
           <p class="erro" role="alert">{{ e }}</p>
@@ -64,6 +68,33 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
         <p class="erro" role="alert">{{ e }}</p>
       }
 
+      <h2 class="sub" id="titulo-raio-perto">Raio de busca</h2>
+      <ul class="chips" aria-labelledby="titulo-raio-perto">
+        @for (r of raios; track r) {
+          <li>
+            <button
+              type="button"
+              class="chip"
+              [class.ativo]="raio() === r"
+              [attr.aria-pressed]="raio() === r"
+              (click)="estado.definirRaio(r)"
+            >
+              {{ formatarRaio(r) }}
+            </button>
+          </li>
+        }
+      </ul>
+
+      <label class="busca-raio" for="filtro-texto-perto">Filtrar neste raio</label>
+      <input
+        id="filtro-texto-perto"
+        type="search"
+        class="campo-busca"
+        placeholder="Nome da unidade ou bairro…"
+        [value]="q()"
+        (input)="estado.filtrarTexto($any($event.target).value)"
+      />
+
       <h2 class="sub" id="titulo-cat-perto">Filtrar por categoria</h2>
       <ul class="chips" aria-labelledby="titulo-cat-perto">
         <li>
@@ -85,7 +116,8 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
           </li>
         }
       </ul>
-          <h2 class="sub" id="titulo-rede-perto">Filtrar por rede</h2>
+
+      <h2 class="sub" id="titulo-rede-perto">Filtrar por rede</h2>
       <ul class="chips" aria-labelledby="titulo-rede-perto">
         <li>
           <button type="button" class="chip" [class.ativo]="rede() === 'todas'" [attr.aria-pressed]="rede() === 'todas'" (click)="estado.filtrarRede('todas')">
@@ -107,10 +139,10 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
       <div aria-live="polite" class="status">
         @if (estado.perto.carregando()) {
           <p class="muted">Buscando estabelecimentos…</p>
-        } @else if (estado.perto.dado(); as itens) {
+        } @else if (estado.perto.dado()) {
           <p class="muted">
-            {{ numero(itens.length) }} {{ itens.length === 1 ? 'estabelecimento' : 'estabelecimentos' }} em até
-            {{ raio() }} km (distância em linha reta)
+            {{ numero(linhas().length) }} {{ linhas().length === 1 ? 'estabelecimento' : 'estabelecimentos' }} em até
+            {{ formatarRaio(raio()) }} (distância em linha reta)
           </p>
         }
       </div>
@@ -119,18 +151,18 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
         <button type="button" class="btn sec" (click)="estado.tentarNovamente()">Tentar novamente</button>
       }
 
-      @if (estado.perto.dado(); as itens) {
-        @if (itens.length === 0) {
+      @if (estado.perto.dado()) {
+        @if (linhas().length === 0) {
           <section class="vazio">
-            <p>Nenhum estabelecimento{{ cat() ? ' dessa categoria' : '' }} em até {{ raio() }} km deste ponto.</p>
-            @if (raio() === 30) {
-              <button type="button" class="btn" (click)="estado.ampliarRaio()">Ampliar para 100 km</button>
+            <p>Nenhum estabelecimento{{ cat() || q() || rede() !== 'todas' ? ' com esses filtros' : '' }} em até {{ formatarRaio(raio()) }} deste ponto.</p>
+            @if (proximoRaio(); as prox) {
+              <button type="button" class="btn" (click)="estado.ampliarRaio()">Ampliar para {{ formatarRaio(prox) }}</button>
             } @else {
-              <p class="muted">Tente escolher outro ponto ou outra categoria.</p>
+              <p class="muted">Tente escolher outro ponto ou limpar os filtros.</p>
             }
           </section>
         } @else {
-          <ol class="resultados" aria-label="Estabelecimentos mais próximos">
+          <ol class="resultados" aria-label="Estabelecimentos no raio selecionado">
             @for (i of linhas(); track i.p.cnes) {
               <li>
                 <button type="button" (click)="estado.abrirEstabelecimento(i.p.cnes)">
@@ -150,8 +182,8 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
               </li>
             }
           </ol>
-          @if (raio() === 30) {
-            <button type="button" class="btn sec ampliar" (click)="estado.ampliarRaio()">Ampliar para 100 km</button>
+          @if (proximoRaio(); as prox) {
+            <button type="button" class="btn sec ampliar" (click)="estado.ampliarRaio()">Ampliar para {{ formatarRaio(prox) }}</button>
           }
         }
       }
@@ -177,6 +209,11 @@ import { EstadoService, naturezaNaRede } from '../../core/estado.service';
     .outro-lugar { margin: 0 0 0.5rem; font-size: 0.875rem; }
     .outro-lugar summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--primaria); font-weight: 600; }
     .sub { font-size: 0.875rem; margin: 0.5rem 0 0.25rem; }
+    .busca-raio { display: block; font-size: 0.875rem; font-weight: 600; margin: 0.5rem 0 0.25rem; }
+    .campo-busca {
+      width: 100%; min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--borda-forte);
+      border-radius: 8px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 0.875rem;
+    }
     .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
       display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.75rem;
@@ -210,32 +247,38 @@ export class PainelPertoComponent {
   protected readonly estado = inject(EstadoService);
   protected readonly loc = this.estado.localizacao;
   protected readonly categorias = CATEGORIAS;
+  protected readonly raios = RAIOS_KM;
+  protected readonly formatarRaio = formatarRaio;
   protected readonly numero = numero;
 
   protected readonly rede = computed(() => this.estado.rota().rede);
   protected readonly ponto = computed(() => this.estado.rota().ponto);
   protected readonly cat = computed(() => this.estado.rota().cat);
+  protected readonly q = computed(() => this.estado.rota().q);
   protected readonly raio = computed(() => this.estado.rota().raio);
   protected readonly onde = computed(() => this.estado.rota().onde);
+
+  protected readonly proximoRaio = computed<RaioKm | null>(() => {
+    const idx = RAIOS_KM.indexOf(this.raio());
+    return idx >= 0 && idx < RAIOS_KM.length - 1 ? RAIOS_KM[idx + 1] : null;
+  });
 
   private readonly agora = signal(new Date());
 
   protected readonly linhas = computed(() =>
-    (this.estado.perto.dado() ?? [])
-      .filter((p) => naturezaNaRede(p.natureza, this.rede()))
-      .map((p: ProximoDTO, idx) => {
-        const sit = situacaoFuncionamento(p.horarios, p.sempreAberto, this.agora());
-        return {
-          p,
-          n: idx + 1,
-          cor: categoria(p.categoria).cor,
-          rotulo: categoria(p.categoria).rotulo,
-          dist: distancia(p.distanciaM),
-          estado: sit.estado,
-          situacao: rotuloSituacao(sit),
-          mudanca: descreverMudanca(sit, this.agora()),
-        };
-      }),
+    this.estado.pertoFiltrado().map((p: ProximoDTO, idx) => {
+      const sit = situacaoFuncionamento(p.horarios, p.sempreAberto, this.agora());
+      return {
+        p,
+        n: idx + 1,
+        cor: categoria(p.categoria).cor,
+        rotulo: categoria(p.categoria).rotulo,
+        dist: distancia(p.distanciaM),
+        estado: sit.estado,
+        situacao: rotuloSituacao(sit),
+        mudanca: descreverMudanca(sit, this.agora()),
+      };
+    }),
   );
 
   constructor() {

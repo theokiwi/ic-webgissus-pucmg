@@ -7,7 +7,17 @@ import { ApiService } from './api.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { carregar, mensagemDeErro } from './carregar';
 import { calcularQuebras } from './escala';
-import { arredondarCoord, montarUrl, parseRota, visaoComPesquisa, type EstadoRota, type Ponto } from './estado-url';
+import {
+  arredondarCoord,
+  montarUrl,
+  parseRota,
+  RAIO_PADRAO,
+  RAIOS_KM,
+  visaoComPesquisa,
+  type EstadoRota,
+  type Ponto,
+  type RaioKm,
+} from './estado-url';
 import type { PesquisaFeature, PontoFeature } from './geojson';
 import { LocalizacaoService } from './localizacao.service';
 import { temaPorId, valorTema, type TemaId } from './temas';
@@ -47,8 +57,8 @@ export interface Selecao {
 }
 
 /**
- * Estado da aplicação: a URL é a fonte da verdade (`rota`); os dados vêm da API
- * e tudo o mais é derivado em `computed`.
+- Estado da aplicação: a URL é a fonte da verdade (`rota`); os dados vêm da API
+- e tudo o mais é derivado em `computed`.
  */
 @Injectable({ providedIn: 'root' })
 export class EstadoService {
@@ -97,8 +107,20 @@ export class EstadoService {
     { equal: iguais },
   );
   readonly perto = carregar(this.chavePerto, (k) =>
-    this.api.proximos(k.lat, k.lon, { categoria: k.cat, limite: 20, raioKm: k.raio }),
+    this.api.proximos(k.lat, k.lon, { categoria: k.cat, limite: 500, raioKm: k.raio }),
   );
+
+  /** Estabelecimentos dentro do raio com os filtros locais de rede e texto aplicados (usado na lista e no mapa). */
+  readonly pertoFiltrado = computed<ProximoDTO[]>(() => {
+    const itens = this.perto.dado() ?? [];
+    const { rede } = this.rota();
+    const q = normalizar(this.rota().q);
+    return itens.filter((p) => {
+      if (!naturezaNaRede(p.natureza, rede)) return false;
+      if (!q) return true;
+      return normalizar(`${p.nome} ${p.bairro ?? ''} ${p.municipio}`).includes(q);
+    });
+  });
 
   // --- pesquisa por tipo de unidade e critério do município (ADR 0010) ---
   /** O bloco de pesquisa foi aberto: só então a lista de tipos é buscada. */
@@ -225,7 +247,6 @@ export class EstadoService {
     return c;
   });
 
-  /** Pontos visíveis: filtros de texto, categoria e rede aplicados. */
   /** Pontos visíveis: filtros de texto, categoria e rede aplicados. */
   readonly pontosVisiveis = computed<PontoFeature[]>(() => {
     const { cat, rede } = this.rota();
@@ -370,13 +391,14 @@ export class EstadoService {
   // --- perto de mim ---
 
   /**
-   * Abre a visão "perto" num ponto (arredondado a 4 casas); sem ponto, mostra as opções para obtê-lo.
-   * `onde` é o nome do lugar buscado; GPS e toque no mapa não têm nome.
+- Abre a visão "perto" num ponto (arredondado a 4 casas); sem ponto, mostra as opções para obtê-lo.
+- `onde` é o nome do lugar buscado; GPS e toque no mapa não têm nome.
    */
   irParaPerto(ponto: Ponto | null, substituir = false, onde = ''): void {
+    const raioAtual = this.rota().visao === 'perto' ? this.rota().raio : RAIO_PADRAO;
     this.ir(
       {
-        visao: 'perto', cd: null, cnes: null, cat: null, q: '', raio: 30, modoRota: null, de: null,
+        visao: 'perto', cd: null, cnes: null, cat: null, q: '', raio: raioAtual, modoRota: null, de: null,
         ponto: ponto && ARREDONDA(ponto), onde: ponto ? onde : '',
       },
       substituir,
@@ -403,8 +425,14 @@ export class EstadoService {
     if (p) this.irParaPerto(p, true);
   }
 
+  definirRaio(raio: RaioKm): void {
+    this.ir({ raio }, true);
+  }
+
   ampliarRaio(): void {
-    this.ir({ raio: 100 }, true);
+    const idx = RAIOS_KM.indexOf(this.rota().raio);
+    const proximo = idx >= 0 && idx < RAIOS_KM.length - 1 ? RAIOS_KM[idx + 1] : 100;
+    this.ir({ raio: proximo }, true);
   }
 
   escolherNoMapa(para: 'perto' | 'rota'): void {

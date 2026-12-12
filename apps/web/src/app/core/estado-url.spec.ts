@@ -62,8 +62,9 @@ describe('URL ↔ estado', () => {
   describe('perto de mim', () => {
     it('lê ponto, categoria e raio', () => {
       expect(parseRota('/perto?lat=-19.9191&lon=-43.9386&cat=urgencia')).toMatchObject({
-        visao: 'perto', ponto: { lat: -19.9191, lon: -43.9386 }, cat: 'urgencia', raio: 30,
+        visao: 'perto', ponto: { lat: -19.9191, lon: -43.9386 }, cat: 'urgencia', raio: 0.5,
       });
+      expect(parseRota('/perto?lat=-19.9&lon=-43.9&raio=2').raio).toBe(2);
       expect(parseRota('/perto?lat=-19.9&lon=-43.9&raio=100').raio).toBe(100);
     });
 
@@ -82,7 +83,12 @@ describe('URL ↔ estado', () => {
     });
 
     it('ida e volta com categoria e raio', () => {
-      for (const url of ['/perto', '/perto?lat=-19.9191&lon=-43.9386&cat=urgencia', '/perto?lat=-19.9191&lon=-43.9386&raio=100']) {
+      for (const url of [
+        '/perto',
+        '/perto?lat=-19.9191&lon=-43.9386&cat=urgencia',
+        '/perto?lat=-19.9191&lon=-43.9386&raio=2',
+        '/perto?lat=-19.9191&lon=-43.9386&raio=100',
+      ]) {
         expect(montarUrl(parseRota(url))).toBe(url);
       }
     });

@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { EstadoService } from '../../core/estado.service';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
+import { bboxDoCirculo } from '../../core/geojson';
 import { BottomSheetComponent, type TamanhoFolha } from '../../shared/bottom-sheet.component';
 import { TelaService } from '../../shared/tela.service';
 import { FichaComponent } from '../estabelecimento/ficha.component';
@@ -206,16 +207,20 @@ export class MapaComponent {
     });
     effect(() => {
       const c = comMapa();
-      const perto = this.emPerto() ? this.estado.perto.dado() : null;
-      if (c) c.definirPerto(perto ?? []);
+      const r = this.estado.rota();
+      if (c) c.definirCirculoRaio(r.visao === 'perto' ? r.ponto : null, r.raio);
     });
     effect(() => {
       const c = comMapa();
-      const perto = this.emPerto() ? this.estado.perto.dado() : null;
-      const ponto = untracked(() => this.estado.rota().ponto);
-      if (!c || !perto || !ponto) return;
-      const coords: [number, number][] = [[ponto.lon, ponto.lat], ...perto.map((p): [number, number] => [p.lon, p.lat])];
-      untracked(() => c.enquadrarPontos(coords, this.folgas(false), 14));
+      const perto = this.emPerto() ? this.estado.pertoFiltrado() : [];
+      if (c) c.definirPerto(perto);
+    });
+    effect(() => {
+      const c = comMapa();
+      const r = this.estado.rota();
+      if (!c || r.visao !== 'perto' || !r.ponto) return;
+      const bbox = bboxDoCirculo(r.ponto, r.raio * 1000);
+      untracked(() => c.enquadrar(bbox, this.folgas(false)));
     });
     effect(() => {
       const c = comMapa();
