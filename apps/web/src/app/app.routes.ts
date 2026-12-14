@@ -26,6 +26,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/paginas/sobre.component').then((m) => m.SobreComponent),
   },
   {
+    path: 'sentimentos',
+    title: 'Mapa de sentimentos | WebGIS SUS-MG',
+    loadComponent: () => import('./features/sentimentos/sentimentos.component').then((m) => m.SentimentosComponent),
+  },
+  {
     path: 'privacidade',
     title: 'Privacidade | WebGIS SUS-MG',
     loadComponent: () => import('./features/paginas/privacidade.component').then((m) => m.PrivacidadeComponent),

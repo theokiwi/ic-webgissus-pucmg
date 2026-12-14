@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
         <a class="marca" routerLink="/">WebGIS SUS-MG</a>
         <nav aria-label="Páginas do site">
           <a routerLink="/">Mapa</a>
+          <a routerLink="/sentimentos">Sentimentos</a>
           <a routerLink="/sobre" routerLinkActive="atual" ariaCurrentWhenActive="page">Sobre</a>
           <a routerLink="/privacidade" routerLinkActive="atual" ariaCurrentWhenActive="page">Privacidade</a>
         </nav>

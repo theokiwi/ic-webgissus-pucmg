@@ -10,7 +10,9 @@ export type ContextoCompartilhamento =
   | { tipo: 'mg' }
   | { tipo: 'municipio'; nome: string; totalEstabelecimentos: number; populacao: number | null }
   | { tipo: 'estabelecimento'; nome: string; categoriaRotulo: string; municipio: string; situacao?: string }
-  | { tipo: 'perto'; categoriaRotulo?: string };
+  | { tipo: 'perto'; categoriaRotulo?: string }
+  /** Mapa de sentimentos (ADR 0012); `lugar` é o município ou "perto de <lugar>". */
+  | { tipo: 'sentimentos'; lugar?: string };
 
 export interface MensagemCompartilhamento {
   /** Corpo da mensagem, sem o link (o link é anexado por `urlCompartilhamento`). */
@@ -79,6 +81,15 @@ function partes(ctx: ContextoCompartilhamento): Partes {
         detalhe: 'Veja os mais próximos, horários e rotas.',
         assunto: `Saúde pelo SUS perto de mim${cat}`,
         curto: `Estabelecimentos do SUS perto de você${cat}.`,
+      };
+    }
+    case 'sentimentos': {
+      const onde = ctx.lugar ? ` em ${ctx.lugar}` : ' em Minas Gerais';
+      return {
+        frase: `O que as pessoas estão dizendo nas redes sociais sobre a saúde pública${onde}.`,
+        detalhe: 'Posts públicos dos últimos dias, com sentimento e emoções, no mapa.',
+        assunto: `Mapa de sentimentos sobre a saúde pública${onde}`,
+        curto: `O que se diz nas redes sobre a saúde pública${onde}.`,
       };
     }
   }

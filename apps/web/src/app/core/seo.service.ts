@@ -61,7 +61,7 @@ export class SeoService {
   }
 
   private provisorias(rota: RotaSeo): Metas {
-    return rota.tipo === 'sobre' || rota.tipo === 'privacidade' || rota.tipo === 'perto'
+    return rota.tipo === 'sentimentos' || rota.tipo === 'sobre' || rota.tipo === 'privacidade' || rota.tipo === 'perto'
       ? METAS_ESTATICAS[rota.tipo]
       : METAS_MG;
   }

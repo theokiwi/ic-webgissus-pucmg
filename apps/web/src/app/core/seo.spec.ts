@@ -18,6 +18,7 @@ describe('rotaSeo', () => {
   it('caminho canônico não carrega query', () => {
     expect(caminhoCanonico(rotaSeo('/municipio/3106200?tema=densidade'))).toBe('/municipio/3106200');
     expect(caminhoCanonico(rotaSeo('/'))).toBe('/');
+    expect(caminhoCanonico(rotaSeo('/sentimentos?utm_source=teste'))).toBe('/sentimentos');
     expect(caminhoCanonico(rotaSeo('/sobre'))).toBe('/sobre');
   });
 });

@@ -92,7 +92,7 @@ import { SeletoresComponent } from './seletores.component';
           Malha e população: IBGE · Estabelecimentos: CNES/DATASUS (apenas os que atendem pelo SUS). Mapa base: © OpenStreetMap,
           OpenFreeMap.
         </p>
-        <p><a routerLink="/sobre">Sobre e fontes dos dados</a> · <a routerLink="/privacidade">Privacidade</a></p>
+        <p><a routerLink="/sentimentos">O que se diz nas redes</a> · <a routerLink="/sobre">Sobre e fontes dos dados</a> · <a routerLink="/privacidade">Privacidade</a></p>
       </footer>
     </section>
   `,

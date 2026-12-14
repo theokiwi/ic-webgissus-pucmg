@@ -21,7 +21,15 @@ import { PaginaComponent } from '../../shared/pagina.component';
         </p>
 
         <h2>Cadastro e dados pessoais</h2>
-        <p>Não há cadastro, login nem formulário. Não pedimos nome, e-mail, telefone ou documento. Os dados exibidos são do cadastro público de estabelecimentos (CNES) e do IBGE.</p>
+        <p>Não há cadastro, login nem formulário. Não pedimos nome, e-mail, telefone ou documento. Os dados dos estabelecimentos e municípios vêm do cadastro público de estabelecimentos (CNES) e do IBGE.</p>
+
+        <h2>Publicações nas redes sociais</h2>
+        <p>
+          Para fins de pesquisa, o <a routerLink="/sentimentos">mapa de sentimentos</a> reúne publicações públicas
+          sobre saúde em Minas Gerais. Guardamos o texto, o link e o identificador do autor por sete dias.
+          Mesmo que o autor apague a publicação na rede de origem, ela pode continuar visível no mapa até o fim desse prazo.
+          Depois, mantemos apenas estatísticas anônimas, sem prazo de exclusão, para acompanhar as mudanças ao longo do tempo.
+        </p>
 
         <h2>Cookies e rastreamento</h2>
         <p>

@@ -18,6 +18,8 @@ const CONTEXTOS: ContextoCompartilhamento[] = [
   { tipo: 'estabelecimento', nome: LONGO, categoriaRotulo: 'Urgência (UPA/Pronto-socorro)', municipio: 'Sao Joao del Rei' },
   { tipo: 'perto' },
   { tipo: 'perto', categoriaRotulo: 'Farmácia' },
+  { tipo: 'sentimentos' },
+  { tipo: 'sentimentos', lugar: 'Belo Horizonte (MG)' },
 ];
 const URL_ATUAL = 'https://sus.exemplo.org/estabelecimento/0027618?tema=densidade&q=a b';
 
