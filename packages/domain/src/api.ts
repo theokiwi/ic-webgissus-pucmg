@@ -13,6 +13,17 @@ export interface MetaDTO {
   porCategoria: Record<CategoriaSlug, number>;
   /** true quando o servidor calcula e desenha rotas (Valhalla configurado); senão o site só oferece links externos. */
   rotas: boolean;
+  /** Tokens públicos (de navegador) dos serviços do mapa 3D e do Street View; null = não configurado (ADR 0011). */
+  mapas: TokensMapas;
+}
+
+export interface TokensMapas {
+  /** Cesium ion (plano Community): relevo, imagens Bing, OSM Buildings e, na versão completa, prédios do Google. */
+  cesiumIon: string | null;
+  /** Mapillary: imagens de rua gratuitas (versão gratuita). */
+  mapillary: string | null;
+  /** Google Maps JavaScript API: Street View completo (versão completa). */
+  googleMaps: string | null;
 }
 
 /** GET /api/regioes — macrorregiões com suas regiões de saúde (sem geometria). */

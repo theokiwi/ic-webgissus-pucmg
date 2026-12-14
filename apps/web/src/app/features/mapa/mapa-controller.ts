@@ -5,29 +5,25 @@ import { circuloGeoJSON, type PontoFeature } from '../../core/geojson';
 import type { Tema } from '../../core/temas';
 import { decimal, numero } from '../../shared/formatadores';
 import { COR_SEM_DENSIDADE, CORES_DENSIDADE_SETOR, QUEBRAS_DENSIDADE_SETOR, ZOOM_MINIMO_SETORES } from '../../core/setores';
+import {
+  ATRIBUICAO_OSM,
+  COR_CONTORNO_VIA,
+  COR_PROTEGIDA,
+  OPACIDADE_PROTEGIDA,
+  OPACIDADE_USO_SOLO,
+  TILES_OSM,
+  USO_SOLO,
+  VIAS,
+} from '../../core/camadas-osm';
+import type { CamadasOsm } from '../../core/preferencias-mapa.service';
+import type { AcoesMapa, ControladorMapa, Folgas, ItemPerto, PontoRua, Vista } from './controlador';
+
+export type { AcoesMapa, Folgas } from './controlador';
 
 export const ESTILO_BASE = 'https://tiles.openfreemap.org/styles/positron';
 const ATRIBUICAO_DADOS =
   'Malha e população: <a href="https://www.ibge.gov.br" target="_blank" rel="noopener">IBGE</a> · Estabelecimentos: <a href="https://cnes.datasus.gov.br" target="_blank" rel="noopener">CNES/DATASUS</a>';
 
-export interface AcoesMapa {
-  verEstabelecimentos(cd: string): void;
-  abrirEstabelecimento(cnes: string): void;
-  /** Botão "Perto de mim" do mapa. */
-  pertoDeMim(): void;
-  /** Toque no mapa enquanto o modo "escolher ponto" está ativo. */
-  pontoTocado(lat: number, lon: number): void;
-  zoomMudou(zoom: number): void;
-  /** Chamado quando o mapa terminou de carregar o estilo e as camadas. */
-  pronto(): void;
-}
-
-export interface Folgas {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
 
 const COR_PONTO = (): unknown[] => [
   'match',
@@ -122,7 +118,7 @@ class ControlePerto implements IControl {
 }
 
 /** Encapsula o MapLibre (só no navegador): camadas, interação e popups. */
-export class MapaController {
+export class MapaController implements ControladorMapa {
   private map!: MlMap;
   private popup!: Popup;
   private dica!: Popup;
@@ -131,6 +127,7 @@ export class MapaController {
   private emPesquisa = false;
   private escolhendo = false;
   private setoresLigados = false;
+  private camadasOsm: CamadasOsm | null = null;
 
   private constructor(
     private readonly ml: typeof import('maplibre-gl'),
@@ -138,23 +135,26 @@ export class MapaController {
   ) {}
 
   /** Carrega MapLibre e pmtiles sob demanda e inicia o mapa. */
-  static async criar(container: HTMLElement, acoes: AcoesMapa): Promise<MapaController> {
+  static async criar(container: HTMLElement, acoes: AcoesMapa, vista: Vista | null = null): Promise<MapaController> {
     const [ml, pm] = await Promise.all([import('maplibre-gl'), import('pmtiles')]);
     const c = new MapaController(ml, acoes);
-    c.iniciar(container, pm);
+    c.iniciar(container, pm, vista);
     return c;
   }
 
-  private iniciar(container: HTMLElement, pm: typeof import('pmtiles')): void {
+  private iniciar(container: HTMLElement, pm: typeof import('pmtiles'), vista: Vista | null): void {
     const { Map, Popup, NavigationControl, addProtocol, setWorkerUrl } = this.ml;
     // O worker do MapLibre 6 é um módulo separado; o bundler não o embute, então é servido de /maplibre.
     setWorkerUrl(`${location.origin}/maplibre/maplibre-gl-worker.mjs`);
     addProtocol('pmtiles', new pm.Protocol().tile);
+    // Vindo do 3D, abre no mesmo lugar (de cima); senão, MG inteiro.
+    const inicio = vista
+      ? { center: [vista.lon, vista.lat] as LngLatLike, zoom: Math.max(3, Math.min(vista.zoom, 18)), bearing: vista.rumo }
+      : { bounds: [-51.05, -22.93, -39.85, -14.22] as [number, number, number, number], fitBoundsOptions: { padding: 20 } };
     this.map = new Map({
       container,
       style: ESTILO_BASE,
-      bounds: [-51.05, -22.93, -39.85, -14.22],
-      fitBoundsOptions: { padding: 20 },
+      ...inicio,
       attributionControl: { compact: true, customAttribution: ATRIBUICAO_DADOS },
       cooperativeGestures: false,
     });
@@ -165,6 +165,7 @@ export class MapaController {
     this.map.once('style.load', () => {
       this.adicionarCamadas();
       this.ligarInteracao();
+      if (this.camadasOsm) this.definirCamadasOsm(this.camadasOsm);
       this.acoes.pronto();
     });
   }
@@ -391,6 +392,13 @@ export class MapaController {
       source: 'usuario',
       paint: { 'circle-color': '#1565c0', 'circle-radius': 8, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
     });
+    m.addSource('rua', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({
+      id: 'rua-pt',
+      type: 'circle',
+      source: 'rua',
+      paint: { 'circle-color': '#ff6f00', 'circle-radius': 8, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
+    });
     m.addSource('toque', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addLayer({
       id: 'toque-pt',
@@ -542,7 +550,7 @@ export class MapaController {
   }
 
   /** Resultados de "perto de mim", numerados na ordem da lista. */
-  definirPerto(itens: { cnes: string; categoria: string; lon: number; lat: number }[]): void {
+  definirPerto(itens: ItemPerto[]): void {
     const features = itens.map((p, i) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [p.lon, p.lat] },
@@ -594,6 +602,114 @@ export class MapaController {
       ],
       { padding: folgas, duration: 800, maxZoom },
     );
+  }
+
+  /** Liga/desliga as camadas OSM; as fontes só são criadas na primeira vez que a camada é ligada. */
+  definirCamadasOsm(c: CamadasOsm): void {
+    this.camadasOsm = c;
+    if (!this.map.isStyleLoaded()) return;
+    if (c.usoSolo) this.garantirUsoSolo();
+    if (c.protegidas) this.garantirProtegidas();
+    if (c.rodovias) this.garantirRodovias();
+    const vis = (ids: string[], ligado: boolean) => {
+      for (const id of ids) if (this.map.getLayer(id)) this.map.setLayoutProperty(id, 'visibility', ligado ? 'visible' : 'none');
+    };
+    vis(['osm-uso-solo'], c.usoSolo);
+    vis(['osm-protegidas-fill', 'osm-protegidas-line'], c.protegidas);
+    vis(['osm-rodovias-casing', 'osm-rodovias', 'osm-rodovias-rotulo'], c.rodovias);
+  }
+
+  private fonteOsm(id: keyof typeof TILES_OSM): string {
+    const fonte = `osm-${id}`;
+    if (!this.map.getSource(fonte)) {
+      this.map.addSource(fonte, {
+        type: 'vector',
+        url: `pmtiles://${location.origin}/tiles/${TILES_OSM[id].arquivo}`,
+        attribution: ATRIBUICAO_OSM,
+      });
+    }
+    return fonte;
+  }
+
+  private garantirUsoSolo(): void {
+    if (this.map.getLayer('osm-uso-solo')) return;
+    const fonte = this.fonteOsm('usoSolo');
+    this.map.addLayer(
+      {
+        id: 'osm-uso-solo',
+        type: 'fill',
+        source: fonte,
+        'source-layer': TILES_OSM.usoSolo.camada,
+        paint: {
+          'fill-color': ['match', ['get', 'classe'], ...USO_SOLO.flatMap((u) => [u.classe, u.cor]), '#9e9e9e'] as never,
+          'fill-opacity': OPACIDADE_USO_SOLO,
+        },
+      },
+      'mun-fill',
+    );
+  }
+
+  private garantirProtegidas(): void {
+    if (this.map.getLayer('osm-protegidas-fill')) return;
+    const fonte = this.fonteOsm('protegidas');
+    const base = { source: fonte, 'source-layer': TILES_OSM.protegidas.camada };
+    this.map.addLayer({ id: 'osm-protegidas-fill', type: 'fill', ...base, paint: { 'fill-color': COR_PROTEGIDA, 'fill-opacity': OPACIDADE_PROTEGIDA } }, 'mun-fill');
+    this.map.addLayer(
+      { id: 'osm-protegidas-line', type: 'line', ...base, paint: { 'line-color': COR_PROTEGIDA, 'line-width': 1.4, 'line-dasharray': [2, 1.5] } },
+      'mun-fill',
+    );
+  }
+
+  private garantirRodovias(): void {
+    if (this.map.getLayer('osm-rodovias')) return;
+    const fonte = this.fonteOsm('rodovias');
+    const base = { source: fonte, 'source-layer': TILES_OSM.rodovias.camada };
+    const largura = (fator: number) =>
+      ['interpolate', ['linear'], ['zoom'], 6, ['*', fator * 0.35, ['match', ['get', 'classe'], 'rodovia', VIAS.rodovia.largura, 'principal', VIAS.principal.largura, VIAS.secundaria.largura]], 14, ['*', fator * 1.6, ['match', ['get', 'classe'], 'rodovia', VIAS.rodovia.largura, 'principal', VIAS.principal.largura, VIAS.secundaria.largura]]] as never;
+    // Ficam abaixo do contorno do município selecionado e dos pontos.
+    this.map.addLayer({ id: 'osm-rodovias-casing', type: 'line', ...base, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COR_CONTORNO_VIA, 'line-width': largura(1.6) } }, 'mun-sel');
+    this.map.addLayer(
+      {
+        id: 'osm-rodovias',
+        type: 'line',
+        ...base,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': ['match', ['get', 'classe'], 'rodovia', VIAS.rodovia.cor, 'principal', VIAS.principal.cor, VIAS.secundaria.cor] as never,
+          'line-width': largura(1),
+        },
+      },
+      'mun-sel',
+    );
+    this.map.addLayer({
+      id: 'osm-rodovias-rotulo',
+      type: 'symbol',
+      ...base,
+      minzoom: 10,
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['coalesce', ['get', 'nome'], ['get', 'ref']] as never,
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 11,
+      },
+      paint: { 'text-color': '#212121', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+    }, 'rota-contorno');
+  }
+
+  definirMarcadorRua(p: PontoRua | null): void {
+    this.definirPonto('rua', p);
+  }
+
+  vista(): Vista {
+    const c = this.map.getCenter();
+    return { lon: c.lng, lat: c.lat, zoom: this.map.getZoom(), rumo: this.map.getBearing(), inclinacao: this.map.getPitch() };
+  }
+
+  /** O 2D fica de cima (sem inclinação), mas mantém centro, zoom e rumo da vista vinda do 3D. */
+  irPara(v: Vista, animar = false): void {
+    const alvo = { center: [v.lon, v.lat] as LngLatLike, zoom: Math.max(3, Math.min(v.zoom, 18)), bearing: v.rumo, pitch: 0 };
+    if (animar) this.map.easeTo({ ...alvo, duration: 700 });
+    else this.map.jumpTo(alvo);
   }
 
   redimensionar(): void {
