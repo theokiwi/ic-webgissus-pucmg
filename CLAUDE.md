@@ -26,6 +26,7 @@ Ambiente NixOS: `pnpm` vem do shim do corepack em `~/.local/bin` (se faltar: `co
 ```
 pnpm install
 pnpm test | lint | build | typecheck
+pnpm dev [--rotas]               # banco + API + web juntos (infra/dev.sh); --rotas sobe o Valhalla
 pnpm dev:web                     # http://localhost:4200
 pnpm dev:api                     # http://localhost:3000
 pnpm db:up / db:down             # PostGIS em 127.0.0.1:5432
