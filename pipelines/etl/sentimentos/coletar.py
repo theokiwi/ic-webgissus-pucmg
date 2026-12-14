@@ -61,7 +61,7 @@ def posts_da_rede(rede: str, cli: httpx.Client, cred: dict[str, str], desde: dat
     if rede == "youtube":
         consultas = youtube.consultas_do_dia(date.today(), termos, populosos, max_youtube)
         detalhes["consultas"] = len(consultas)
-        return youtube.coletar(cli, consultas, desde, cred["YOUTUBE_API_KEY"])
+        return youtube.coletar(cli, consultas, desde, cred["YOUTUBE_API_KEY"], detalhes)
     if rede == "bluesky":
         return bluesky.coletar(cli, termos, desde, cred["BLUESKY_HANDLE"], cred["BLUESKY_APP_PASSWORD"])
     if rede == "mastodon":

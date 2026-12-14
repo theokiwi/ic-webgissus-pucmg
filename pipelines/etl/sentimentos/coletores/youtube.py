@@ -73,13 +73,34 @@ def video_em_outra_lingua(v: dict) -> bool:
     return bool(lang) and not lang.lower().startswith("pt")
 
 
-def coletar(cliente: httpx.Client, consultas: Iterable[str], desde: datetime, chave: str) -> Iterator[Post]:
+def cota_esgotada(e: httpx.HTTPStatusError) -> bool:
+    """429 ou 403 `quotaExceeded`/`rateLimitExceeded`: a cota do dia acabou."""
+    if e.response.status_code == 429:
+        return True
+    return e.response.status_code == 403 and any(
+        k in e.response.text for k in ("quotaExceeded", "rateLimitExceeded", "dailyLimitExceeded"))
+
+
+def coletar(cliente: httpx.Client, consultas: Iterable[str], desde: datetime, chave: str,
+            detalhes: dict | None = None) -> Iterator[Post]:
+    """Se a cota de buscas acabar no meio, segue com os vídeos já encontrados (anota em `detalhes`)."""
     rfc = desde.isoformat().replace("+00:00", "Z")
     ids: dict[str, None] = {}
+    feitas = 0
     for q in consultas:
-        d = get_json(cliente, f"{API}/search", params={
-            "key": chave, "part": "id", "type": "video", "q": q, "order": "date", "maxResults": 50,
-            "publishedAfter": rfc, "relevanceLanguage": "pt", "regionCode": "BR"})
+        try:
+            d = get_json(cliente, f"{API}/search", params={
+                "key": chave, "part": "id", "type": "video", "q": q, "order": "date", "maxResults": 50,
+                "publishedAfter": rfc, "relevanceLanguage": "pt", "regionCode": "BR"})
+        except httpx.HTTPStatusError as e:
+            if not cota_esgotada(e):
+                raise
+            if detalhes is not None:
+                detalhes["cota_esgotada_apos"] = feitas
+            if feitas == 0:
+                raise  # nada coletado: a coleta da rede fica registrada como falha
+            break
+        feitas += 1
         for it in d.get("items", []):
             ids.setdefault(it["id"]["videoId"], None)
     lista = list(ids)

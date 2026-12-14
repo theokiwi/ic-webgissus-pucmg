@@ -54,3 +54,38 @@ def test_reddit():
                                                "author": "fulano", "title": "SUS em BH", "selftext": "fila",
                                                "created_utc": 1797000000}})
     assert p.url == "https://www.reddit.com/r/brasil/comments/x/a/" and p.texto == "SUS em BH\nfila"
+
+
+def test_youtube_cota_esgotada_segue_com_os_videos_ja_achados():
+    """Se a cota acaba no meio das buscas, os vídeos já encontrados ainda são lidos."""
+    import httpx
+
+    buscas = {"n": 0}
+
+    def responder(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/search"):
+            buscas["n"] += 1
+            if buscas["n"] == 1:
+                return httpx.Response(200, json={"items": [{"id": {"videoId": "abc"}}]})
+            return httpx.Response(403, json={"error": {"errors": [{"reason": "quotaExceeded"}]}})
+        if req.url.path.endswith("/videos"):
+            return httpx.Response(200, json={"items": [{"id": "abc", "snippet": {
+                "title": "UPA de Contagem", "description": "", "channelTitle": "c",
+                "publishedAt": "2026-12-14T10:00:00Z"}}]})
+        return httpx.Response(404)
+
+    desde = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    detalhes: dict = {}
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cli:
+        posts = list(youtube.coletar(cli, ["UPA MG", "SUS MG", "UBS MG"], desde, "k", detalhes))
+    assert [p.id_externo for p in posts] == ["video:abc"]
+    assert detalhes == {"cota_esgotada_apos": 1}
+    assert buscas["n"] == 2
+
+    with httpx.Client(transport=httpx.MockTransport(responder)) as cli:
+        buscas["n"] = 1  # a primeira busca já falha: a rede é registrada como falha
+        try:
+            list(youtube.coletar(cli, ["UPA MG"], desde, "k", {}))
+            raise AssertionError("deveria falhar")
+        except httpx.HTTPStatusError:
+            pass
