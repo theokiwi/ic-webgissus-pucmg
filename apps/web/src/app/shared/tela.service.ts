@@ -2,11 +2,11 @@ import { isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 
 /** Largura máxima (px) considerada celular. */
-export const LARGURA_CELULAR = 600;
+export const LARGURA_CELULAR = 900;
 
 @Injectable({ providedIn: 'root' })
 export class TelaService {
-  /** true em telas de até 600 px. No servidor é sempre false (o CSS cuida do primeiro desenho). */
+  /** true em telas de até 900 px. No servidor é sempre false (o CSS cuida do primeiro desenho). */
   readonly pequena = signal(false);
 
   constructor() {

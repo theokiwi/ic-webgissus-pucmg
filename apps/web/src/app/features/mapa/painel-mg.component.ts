@@ -174,7 +174,12 @@ import { SeletoresComponent } from './seletores.component';
     summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
     h2 { font-size: 1.1rem; margin: 0; }
     app-seletores { margin-bottom: 12px; }
-    @media(max-width: 370px) { .resumo { grid-template-columns: 1fr; } }
+    @media(max-width: 400px) {
+      .resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .resumo div:last-child { grid-column: span 2; }
+      .modos button { padding: 0 3px; }
+      .abas button { padding: 8px 4px; }
+    }
     .cats b { margin-left: auto; }
     .pos { min-width: 1.75rem; color: var(--texto-suave); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
     .lista b { font-variant-numeric: tabular-nums; }

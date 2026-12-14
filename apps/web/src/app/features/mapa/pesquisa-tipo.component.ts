@@ -149,7 +149,7 @@ const paraCampo = (n: number | null): string => (n === null ? '' : String(n));
     .corpo { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.75rem 0 0.875rem; border-top: 1px solid var(--borda); }
     .corpo .ctrl { margin: 0; }
     select, input { min-height: 44px; font: inherit; }
-    .faixa { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+    .faixa { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); min-inline-size: 0; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
     .faixa legend { grid-column: 1 / -1; padding: 0; margin-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 600; }
     .faixa .ctrl { margin: 0; }
     .faixa input { width: 100%; box-sizing: border-box; }

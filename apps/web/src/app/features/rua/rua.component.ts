@@ -55,7 +55,7 @@ type Situacao =
       display: flex; flex-direction: column; background: var(--superficie); color: var(--texto);
       border-radius: 14px; box-shadow: 0 6px 28px rgba(0,0,0,.4); overflow: hidden;
     }
-    @media (max-width: 600px) { .painel { inset: 0; width: auto; height: auto; border-radius: 0; } }
+    @media (max-width: 900px) { .painel { inset: 0; width: auto; height: auto; border-radius: 0; } }
     header { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--borda); }
     .titulos { flex: 1; min-width: 0; }
     h2 { margin: 0; font-size: 1rem; }

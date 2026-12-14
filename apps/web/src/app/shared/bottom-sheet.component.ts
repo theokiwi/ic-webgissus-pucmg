@@ -7,7 +7,7 @@ const ALTURA_RECOLHIDA_PX = 96;
 const CICLO: TamanhoFolha[] = ['recolhido', 'meio', 'cheio'];
 
 /**
- * Painel flutuante no desktop; no celular (≤ 600 px) vira uma folha inferior
+ * Painel flutuante no desktop; no celular (≤ 900 px) vira uma folha inferior
  * que se arrasta pela alça ou alterna por toque/teclado.
  */
 @Component({
@@ -48,13 +48,18 @@ const CICLO: TamanhoFolha[] = ['recolhido', 'meio', 'cheio'];
       box-shadow: 0 6px 26px rgba(13, 41, 76, 0.17);
     }
     .folha.direita { left: auto; right: 12px; width: 360px; }
-    .conteudo { overflow-y: auto; padding: 1.25rem; overscroll-behavior: contain; }
+    .conteudo { overflow-y: auto; padding: 1.25rem; overflow-wrap: anywhere; min-height: 0; overscroll-behavior: contain; }
     .alca { display: none; }
-    @media (max-width: 600px) {
+    @media (max-width: 900px) {
       .folha, .folha.direita {
         top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 100%;
         border-radius: 16px 16px 0 0; transition: height 0.2s ease;
       }
+      .conteudo {
+        padding: 0 clamp(12px, 4vw, 24px) calc(16px + env(safe-area-inset-bottom));
+        scroll-padding-block: 12px;
+      }
+      .folha { z-index: 7; }
       .folha.arrastando { transition: none; }
       .folha[data-tamanho='recolhido'] { height: ${ALTURA_RECOLHIDA_PX}px; }
       .folha[data-tamanho='meio'] { height: 45%; }

@@ -283,7 +283,7 @@ const ATRASO_BUSCA_MS = 400;
     .pequeno { font-size: 0.8125rem; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .linha { display: flex; gap: 0.5rem; }
-    .linha input { flex: 1; }
+    .linha input { flex: 1; min-width: 0; }
     .selecao { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.5rem 0; padding: 0.375rem 0.5rem; background: var(--destaque); border-radius: 8px; font-size: 0.875rem; }
     .btn.mini { min-height: 36px; padding: 0 0.625rem; font-size: 0.8125rem; }
     .btn.largo { width: 100%; margin-top: 0.5rem; }
@@ -310,7 +310,10 @@ const ATRASO_BUSCA_MS = 400;
     @media (max-width: 760px) {
       :host { height: auto; min-height: 100dvh; }
       .corpo { display: flex; flex-direction: column-reverse; }
-      .mapa { height: 55dvh; position: sticky; top: 0; z-index: 1; }
+      .mapa { height: 38dvh; position: sticky; top: 0; z-index: 1; }
+      .painel { overflow-wrap: anywhere; }
+      .topo { gap: 0; padding: 0 10px; }
+      nav a { padding: 0 6px; font-size: .875rem; }
       .painel { overflow: visible; border-right: 0; }
     }
   `,
