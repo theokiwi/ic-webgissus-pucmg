@@ -58,7 +58,7 @@ import { PainelMgComponent } from './painel-mg.component';
       <button [attr.aria-pressed]="dados() && !emPerto()" (click)="abrir(true)">Dados de MG</button>
       <a href="/sobre">Sobre o projeto</a>
     </nav>
-    <div class="area">
+    <div class="area" [class.com-ficha]="fichaAberta()">
     <div class="canvas" #canvas role="application" aria-label="Mapa dos estabelecimentos de saúde do SUS em Minas Gerais"></div>
 
     @if (!emMunicipio() && !emPerto() && !fichaAberta() && !loc.escolhendo() && !rua.escolhendo()) {
@@ -143,6 +143,9 @@ import { PainelMgComponent } from './painel-mg.component';
   `,
   styles: `
     :host { position: relative; display: flex; flex-direction: column; width: 100%; height: 100dvh; overflow: hidden; }
+    @media (min-width: 901px) and (max-width: 1100px) {
+      .com-ficha app-bottom-sheet:first-of-type:not(:only-of-type) { display: none; }
+    }
     .area { position: relative; flex: 1; min-height: 0; }
     nav, strong { display: flex; align-items: center; }
     nav { background: white; padding: 0 24px; gap: 8px; box-shadow: 0 1px 8px #102d5726; z-index: 8; }
@@ -151,16 +154,25 @@ import { PainelMgComponent } from './painel-mg.component';
     nav button { font: inherit; font-weight: 600; color: #41536d; border: none; background: white; min-height: 64px; padding: 0 18px; cursor: pointer; }
     nav button:hover { background: var(--destaque); }
     nav button[aria-pressed=true] { color: var(--primaria); box-shadow: inset 0 -4px var(--primaria); background: #f2f7ff; }
-    @media(max-width: 940px) {
+    @media(max-width: 1050px) {
       nav { padding: 0; gap: 0; }
       nav strong, nav a { display: none; }
-      nav button { flex: 1; min-height: 52px; padding: 4px; font-size: .875rem; }
+      nav button { flex: 1; min-width: 0; overflow-wrap: anywhere; min-height: 52px; padding: 4px; font-size: .875rem; }
     }
-    .chave { position: absolute; z-index: 6; bottom: 42px; left: 406px; max-width: calc(100% - 490px);
+    .chave { position: absolute; z-index: 8; bottom: 42px; left: 406px; max-width: calc(100% - 490px);
       max-height: 65%; overflow: auto; border-radius: 14px; background: white; box-shadow: 0 3px 14px #102d5733; }
     .chave summary { cursor: pointer; padding: 12px 14px; font-size: .875rem; font-weight: 600; color: #0c326f; min-height: 44px; }
     .chave app-legenda { display: block; padding: 0 14px 14px; }
-    @media(max-width: 600px) { .chave { left: 12px; top: 10px; bottom: auto; max-width: calc(100% - 96px); } }
+    @media (max-width: 900px) {
+      .chave { left: 8px; top: 6px; bottom: auto; max-width: calc(100% - 162px); }
+      .chave summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 12px 10px; }
+      .chave[open] { z-index: 9; max-width: calc(100% - 16px); max-height: calc(100% - 12px); }
+      .chave[open] summary { white-space: normal; }
+    }
+    @media (max-height: 500px) {
+      nav button { min-height: 44px; }
+      .chave { bottom: auto; top: 6px; }
+    }
     .canvas { position: absolute; inset: 0; }
     .overlay {
       position: absolute; z-index: 10; top: 12px; left: 50%; transform: translateX(-50%);
@@ -176,13 +188,13 @@ import { PainelMgComponent } from './painel-mg.component';
       max-width: min(92vw, 560px); padding: 0.5rem 0.75rem; border-radius: 12px;
       background: var(--superficie); color: var(--texto); box-shadow: 0 2px 12px rgba(0,0,0,.35);
     }
-    @media (max-width: 600px) { .barra-escolha { left: 12px; right: 64px; transform: none; max-width: none; } }
+    @media (max-width: 900px) { .barra-escolha { left: 12px; right: 64px; transform: none; max-width: none; } }
     .faixa-erro {
       position: absolute; z-index: 11; left: 50%; bottom: 16px; transform: translateX(-50%);
       max-width: min(92vw, 520px); display: flex; gap: 0.75rem; align-items: center;
       background: #7f1d1d; color: #fff; padding: 0.625rem 1rem; border-radius: 10px;
     }
-    @media (max-width: 600px) { .faixa-erro { bottom: auto; top: 12px; } .overlay { top: 60px; } }
+    @media (max-width: 900px) { .faixa-erro { bottom: auto; top: 12px; } .overlay { top: 60px; } }
     .aviso {
       position: absolute; z-index: 11; left: 50%; top: 60px; transform: translateX(-50%); max-width: min(92vw, 520px);
       display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 10px;
@@ -461,8 +473,12 @@ export class MapaComponent {
   private folgas(comFicha: boolean): Folgas {
     const base = 24;
     if (this.tela.pequena()) {
-      return { top: base, right: base, left: base, bottom: Math.round(window.innerHeight * 0.45) + 10 };
+      return { top: base, right: base, left: base, bottom: Math.round(this.canvas().nativeElement.clientHeight * 0.45) + 10 };
     }
-    return { top: base, bottom: base, left: 12 + 380 + base, right: comFicha || this.fichaAberta() ? 12 + 360 + base : base };
+    const ficha = comFicha || this.fichaAberta();
+    const largura = this.canvas().nativeElement.clientWidth;
+    // Em tablets a ficha substitui a navegação para manter o mapa visível.
+    const esquerda = ficha && largura <= 1100 ? base : 12 + 380 + base;
+    return { top: base, bottom: base, left: esquerda, right: ficha ? 12 + 360 + base : base };
   }
 }

@@ -13,7 +13,9 @@ import { RuaService } from '../rua/rua.service';
   selector: 'app-controles-mapa',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="pilha">
+    <button type="button" class="ferramentas" [attr.aria-expanded]="expandido()" aria-controls="ferramentas-mapa"
+      (click)="expandido.set(!expandido()); aberto.set(false)">Opções {{ expandido() ? '−' : '+' }}</button>
+    <div class="pilha" id="ferramentas-mapa" [class.expandida]="expandido()">
       <button type="button" class="ctl modo" (click)="alternarModo()" [attr.aria-label]="prefs.modo() === '3d' ? 'Voltar ao mapa 2D' : 'Ver em 3D'" [title]="prefs.modo() === '3d' ? 'Voltar ao mapa 2D' : 'Ver em 3D'">
         {{ prefs.modo() === '3d' ? '2D' : '3D' }}
       </button>
@@ -142,6 +144,24 @@ import { RuaService } from '../rua/rua.service';
     .legenda { list-style: none; margin: 0 0 0.25rem 1.5rem; padding: 0; font-size: 0.8125rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
     .legenda li { display: flex; align-items: center; gap: 0.375rem; }
     .hora { min-width: 3.5rem; font-variant-numeric: tabular-nums; }
+    .ferramentas { display: none; }
+    fieldset, .linha select, .linha input { min-width: 0; }
+    @media (max-width: 900px), (max-height: 530px) {
+      :host { top: 6px !important; right: 54px; z-index: 10; }
+      .ferramentas { display: block; min-height: 44px; width: 92px; border-radius: 12px; border: 1px solid var(--borda);
+        background: white; font: 600 .875rem system-ui; color: #0c326f; cursor: pointer; }
+      .pilha { display: none; }
+      .pilha.expandida {
+        display: flex; position: absolute; right: -46px; top: 50px; width: max-content;
+        flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 16px); padding: 8px; gap: 6px;
+        border-radius: 12px; background: white; box-shadow: 0 3px 14px #102d5733;
+      }
+      .ctl, .fechar, .seg button { min-width: 44px; min-height: 44px; }
+      .menu { right: -46px; top: 50px; width: min(340px, calc(100vw - 16px)); max-height: calc(100dvh - 132px); }
+      .linha, .seg { flex-wrap: wrap; }
+      .linha select, .linha input[type=range] { max-width: 100%; }
+      .legenda { grid-template-columns: 1fr; }
+    }
     .aviso { margin: 0.25rem 0 0; font-size: 0.75rem; opacity: 0.8; }
   `,
 })
@@ -154,6 +174,7 @@ export class ControlesMapaComponent {
   readonly girando = input(false);
   readonly girar = output<boolean>();
 
+  protected readonly expandido = signal(false);
   protected readonly aberto = signal(false);
   protected readonly o = this.prefs.opcoes3d;
   protected readonly exageros = EXAGEROS;
@@ -175,6 +196,8 @@ export class ControlesMapaComponent {
   }
 
   protected alternarEscolhaRua(): void {
+    this.expandido.set(false);
+    this.aberto.set(false);
     this.rua.escolhendo.update((v) => !v);
   }
 

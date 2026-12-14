@@ -106,3 +106,16 @@ select, input[type='search'], input[type='text'] {
   position: absolute; z-index: 7; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: 0.8125rem; font-weight: 600;
   background: var(--superficie); color: var(--texto); box-shadow: 0 1px 6px rgba(0,0,0,.3);
 }
+
+/* Campos e rótulos longos em painéis estreitos e com zoom. */
+app-bottom-sheet :is(input, select, fieldset, button, .ctrl, .lista li) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+app-bottom-sheet :is(button, .nome, a) { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  app-bottom-sheet :is(input, select, textarea) { font-size: max(16px, 1rem); }
+  app-bottom-sheet :is(.cab, .cabecalho) { flex-wrap: wrap; }
+  .maplibregl-popup { max-width: min(320px, 92vw) !important; }
+  .popup { min-width: 0; overflow-wrap: anywhere; }
+}
