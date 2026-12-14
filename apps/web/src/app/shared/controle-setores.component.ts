@@ -12,9 +12,9 @@ import { LegendaComponent, type ItemLegenda } from './legenda.component';
   template: `
     <div class="setores cartao">
       <label class="alternar">
-        <input type="checkbox" [checked]="ligado()" (change)="estado.definirSetores($any($event.target).checked)" />
+        <input type="checkbox" role="switch" [checked]="ligado()" (change)="estado.definirSetores($any($event.target).checked)" />
         <span>
-          Setores censitários
+          Densidade por setor censitário
           <small class="muted">Densidade da população nas áreas do Censo 2022 (IBGE)</small>
         </span>
       </label>
@@ -32,7 +32,10 @@ import { LegendaComponent, type ItemLegenda } from './legenda.component';
   styles: `
     :host { display: block; }
     .alternar { display: flex; align-items: center; gap: 0.75rem; min-height: 56px; padding: 0.375rem 0; cursor: pointer; }
-    .alternar input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--primaria); }
+    .alternar input { flex: none; appearance: none; width: 42px; height: 24px; border-radius: 20px; margin: 0; background: #607086; cursor: pointer; }
+    .alternar input::after { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: white; }
+    .alternar input:checked { background: var(--primaria); }
+    .alternar input:checked::after { transform: translateX(18px); }
     .alternar span { display: flex; flex-direction: column; font-weight: 600; font-size: 0.9375rem; }
     .alternar small { font-weight: 400; font-size: 0.75rem; }
     .corpo { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0 0.875rem; border-top: 1px solid var(--borda); }

@@ -41,7 +41,7 @@ export const TEMAS: readonly Tema[] = [
   },
   {
     id: 'por10mil',
-    rotulo: 'Estab. por 10 mil hab.',
+    rotulo: 'Unidades por 10 mil habitantes',
     titulo: 'Estabelecimentos por 10 mil habitantes',
     unidade: 'por 10 mil hab.',
     prop: 'estab_por_10mil',
@@ -50,7 +50,7 @@ export const TEMAS: readonly Tema[] = [
   },
   {
     id: 'total',
-    rotulo: 'Total de estab.',
+    rotulo: 'Unidades de saúde',
     titulo: 'Total de estabelecimentos',
     unidade: 'estabelecimentos',
     prop: 'total',

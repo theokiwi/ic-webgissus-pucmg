@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { EstadoService } from '../../core/estado.service';
 
 /**
- * Recorte por Macrorregião → Região de saúde, recolhido em "Filtros avançados" (ADR 0008):
+ * Recorte por Macrorregião → Região de saúde, recolhido em "Escolher região" (ADR 0008):
  * útil a gestores e pesquisadores, pouco intuitivo para quem procura atendimento.
  */
 @Component({
@@ -12,7 +12,7 @@ import { EstadoService } from '../../core/estado.service';
     <details class="avancados cartao" [open]="!!sel().macro || !!sel().regiao">
       <summary>
         <span>
-          Filtros avançados
+          Escolher região
           <small class="muted">Macrorregiões e regiões de saúde do SUS-MG</small>
         </span>
       </summary>

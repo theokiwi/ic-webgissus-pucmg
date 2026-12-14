@@ -1,3 +1,6 @@
+import { classesLegenda } from '../../core/escala';
+import { numeroCompacto } from '../../shared/formatadores';
+import { LegendaComponent, type ItemLegenda } from '../../shared/legenda.component';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -33,6 +36,7 @@ import { PainelMgComponent } from './painel-mg.component';
   selector: 'app-mapa',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    LegendaComponent,
     BottomSheetComponent,
     PainelMgComponent,
     PainelMunicipioComponent,
@@ -43,8 +47,26 @@ import { PainelMgComponent } from './painel-mg.component';
     EscolhaVersaoComponent,
   ],
   template: `
+    <nav aria-label="Serviços">
+      <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="10" fill="#1351b4"/>
+        <path d="M16 26Q5 16 8 10C11 4 21 4 24 10Q27 16 16 26" fill="white"/>
+        <path d="M16 9v10M11 14h10" stroke="#00796b" stroke-width="3"/>
+      </svg>WebGIS SUS · MG</strong>
+      <button [attr.aria-pressed]="!dados() && !emPerto()" (click)="abrir(false)">Buscar unidade</button>
+      <button [attr.aria-pressed]="emPerto()" (click)="tamanhoPainel.set('cheio'); !emPerto() && estado.irParaPerto(null)">Perto de mim</button>
+      <button [attr.aria-pressed]="dados() && !emPerto()" (click)="abrir(true)">Dados de MG</button>
+      <a href="/sobre">Sobre o projeto</a>
+    </nav>
+    <div class="area">
     <div class="canvas" #canvas role="application" aria-label="Mapa dos estabelecimentos de saúde do SUS em Minas Gerais"></div>
 
+    @if (!emMunicipio() && !emPerto() && !fichaAberta() && !loc.escolhendo() && !rua.escolhendo()) {
+      <details class="chave">
+        <summary>Legenda · {{ estado.temaDef().rotulo }}</summary>
+        <app-legenda [titulo]="estado.temaDef().titulo" [unidade]="estado.temaDef().unidade" [itens]="itensLegenda()" />
+      </details>
+    }
     @if (pronto()) {
       @defer {
         <app-controles-mapa [style.top.px]="prefs.modo() === '3d' ? 164 : 132" [girando]="girando()" (girar)="controller()?.girar?.($event)" />
@@ -58,7 +80,7 @@ import { PainelMgComponent } from './painel-mg.component';
         } @else if (emMunicipio()) {
           <app-painel-municipio />
         } @else {
-          <app-painel-mg />
+          <app-painel-mg [dados]="dados()" />
         }
       </app-bottom-sheet>
     }
@@ -117,9 +139,28 @@ import { PainelMgComponent } from './painel-mg.component';
         }
       </div>
     }
+    </div>
   `,
   styles: `
-    :host { position: relative; display: block; width: 100%; height: 100dvh; overflow: hidden; }
+    :host { position: relative; display: flex; flex-direction: column; width: 100%; height: 100dvh; overflow: hidden; }
+    .area { position: relative; flex: 1; min-height: 0; }
+    nav, strong { display: flex; align-items: center; }
+    nav { background: white; padding: 0 24px; gap: 8px; box-shadow: 0 1px 8px #102d5726; z-index: 8; }
+    strong { gap: 10px; color: #0c326f; margin-right: 4vw; }
+    nav a { margin-left: auto; color: var(--primaria); font-size: .9rem; }
+    nav button { font: inherit; font-weight: 600; color: #41536d; border: none; background: white; min-height: 64px; padding: 0 18px; cursor: pointer; }
+    nav button:hover { background: var(--destaque); }
+    nav button[aria-pressed=true] { color: var(--primaria); box-shadow: inset 0 -4px var(--primaria); background: #f2f7ff; }
+    @media(max-width: 940px) {
+      nav { padding: 0; gap: 0; }
+      nav strong, nav a { display: none; }
+      nav button { flex: 1; min-height: 52px; padding: 4px; font-size: .875rem; }
+    }
+    .chave { position: absolute; z-index: 6; bottom: 42px; left: 406px; max-width: calc(100% - 490px);
+      max-height: 65%; overflow: auto; border-radius: 14px; background: white; box-shadow: 0 3px 14px #102d5733; }
+    .chave summary { cursor: pointer; padding: 12px 14px; font-size: .875rem; font-weight: 600; color: #0c326f; min-height: 44px; }
+    .chave app-legenda { display: block; padding: 0 14px 14px; }
+    @media(max-width: 600px) { .chave { left: 12px; top: 10px; bottom: auto; max-width: calc(100% - 96px); } }
     .canvas { position: absolute; inset: 0; }
     .overlay {
       position: absolute; z-index: 10; top: 12px; left: 50%; transform: translateX(-50%);
@@ -152,6 +193,15 @@ import { PainelMgComponent } from './painel-mg.component';
 })
 export class MapaComponent {
   protected readonly estado = inject(EstadoService);
+  protected readonly itensLegenda = computed<ItemLegenda[]>(() => {
+    const t = this.estado.temaDef();
+    const classes = classesLegenda(this.estado.quebras(), t.cores, numeroCompacto).map((c) => ({
+      ...c,
+      contorno: true,
+    }));
+    return [...classes, { cor: '#d9d9d9', rotulo: 'Sem dado', contorno: true }];
+  });
+
   protected readonly tela = inject(TelaService);
   protected readonly loc = this.estado.localizacao;
   protected readonly prefs = inject(PreferenciasMapaService);
@@ -166,7 +216,7 @@ export class MapaComponent {
   /** Só depois da hidratação (o SSR não sabe a versão escolhida no aparelho). */
   private readonly renderizado = signal(false);
   protected readonly mostrarEscolhaVersao = computed(
-    () => this.renderizado() && (this.versao.versao() === null || this.versao.escolhendo()),
+    () => this.renderizado() && this.versao.escolhendo(),
   );
   private modoAtivo: ModoMapa | null = null;
   private geracao = 0;
@@ -181,6 +231,18 @@ export class MapaComponent {
   protected readonly erroMapa = signal<string | null>(null);
 
   protected readonly tamanhoPainel = signal<TamanhoFolha>('meio');
+  private readonly indicadores = signal(['macro', 'regiao'].includes(this.estado.rota().visao) || this.estado.rota().tipo !== null);
+
+  protected readonly dados = computed(() => !this.emMunicipio() && !this.emPerto() && this.indicadores());
+
+  protected abrir(dados: boolean): void {
+    if (this.emMunicipio() || this.emPerto() || this.fichaAberta() || (!dados && this.dados())) {
+      this.estado.limpar();
+    }
+    this.indicadores.set(dados);
+    this.tamanhoPainel.set('cheio');
+  }
+
   protected readonly tamanhoFicha = signal<TamanhoFolha>('meio');
 
   protected readonly fichaAberta = computed(() => this.estado.rota().visao === 'estabelecimento');

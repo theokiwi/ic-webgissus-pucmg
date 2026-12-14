@@ -1,9 +1,9 @@
 :root {
-  --primaria: #1565c0;
+  --primaria: #1351b4;
   --superficie: #ffffff;
-  --texto: #1f2328;
+  --texto: #162e51;
   --texto-suave: #4d5560;
-  --borda: #d0d7de;
+  --borda: #dce4ee;
   --borda-forte: #6e7781;
   --destaque: #eef4fb;
   --erro: #b3261e;
@@ -39,7 +39,7 @@ select, input[type='search'], input[type='text'] {
 }
 
 .btn {
-  min-height: 44px; padding: 0 1rem; border: 0; border-radius: 8px; font: inherit; font-weight: 600;
+  min-height: 46px; padding: 0 1rem; border: 0; border-radius: 24px; font: inherit; font-weight: 600;
   background: var(--primaria); color: #fff; cursor: pointer;
 }
 .btn.sec { background: var(--superficie); color: var(--primaria); border: 1px solid var(--primaria); }
