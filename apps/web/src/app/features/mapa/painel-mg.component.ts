@@ -98,6 +98,7 @@ import { SeletoresComponent } from './seletores.component';
     </section>
   `,
   styles: `
+    :host { display: block; }
     .sentimentos { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; text-decoration: none; }
     .sentimentos:hover { text-decoration: underline; }
     .perto { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 48px; font-size: 1rem; }
