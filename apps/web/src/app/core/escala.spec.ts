@@ -1,4 +1,4 @@
-import { calcularQuebras, classeDe, classesLegenda, COR_SEM_DADO, expressaoCor } from './escala';
+import { calcularQuebras, classeDe, classesLegenda, COR_SEM_DADO, corDaClasse, expressaoCor } from './escala';
 
 describe('escala em classes', () => {
   it('calcula quebras por quantis, ignorando nulos', () => {
@@ -46,5 +46,21 @@ describe('escala em classes', () => {
       { cor: '#b', rotulo: '10 a menos de 20' },
       { cor: '#c', rotulo: '20 ou mais' },
     ]);
+  });
+});
+
+describe('corDaClasse (mesma regra da expressão do MapLibre)', () => {
+  const cores = ['#a', '#b', '#c'];
+  it('classes pelas quebras', () => {
+    expect(corDaClasse(1, [10, 20], cores)).toBe('#a');
+    expect(corDaClasse(10, [10, 20], cores)).toBe('#b');
+    expect(corDaClasse(25, [10, 20], cores)).toBe('#c');
+  });
+  it('sem valor fica cinza', () => {
+    expect(corDaClasse(null, [10], cores)).toBe(COR_SEM_DADO);
+    expect(corDaClasse(undefined, [10], cores)).toBe(COR_SEM_DADO);
+  });
+  it('sem quebras usa a primeira cor', () => {
+    expect(corDaClasse(5, [], cores)).toBe('#a');
   });
 });

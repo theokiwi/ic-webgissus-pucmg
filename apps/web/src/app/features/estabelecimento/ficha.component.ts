@@ -26,6 +26,7 @@ import { EstadoService } from '../../core/estado.service';
 import { CompartilharComponent } from '../../shared/compartilhar.component';
 import { SeloTransparenciaComponent } from '../../shared/selo-transparencia.component';
 import { ComoChegarComponent } from '../rota/como-chegar.component';
+import { RuaService } from '../rua/rua.service';
 import { dataBr, enderecoLinhas, NOMES_DIA, ORDEM_DIAS, telefone, telefoneDigitos } from '../../shared/formatadores';
 import { descreverMudanca, rotuloSituacao } from '../../shared/situacao';
 
@@ -85,6 +86,11 @@ const NATUREZA: Record<EstabelecimentoDTO['natureza'], string> = {
       <app-compartilhar [contexto]="contextoCompartilhar()" />
 
       <app-como-chegar />
+      @if (f.coordOk) {
+        <button type="button" class="btn sec ver-rua" (click)="rua.abrir({ lat: f.lat, lon: f.lon, titulo: f.nome })">
+          Ver a rua (Street View)
+        </button>
+      }
 
       @if (!f.coordOk) {
         <p class="aviso-loc" role="note">Localização pode estar imprecisa.</p>
@@ -172,6 +178,7 @@ const NATUREZA: Record<EstabelecimentoDTO['natureza'], string> = {
     }
   `,
   styles: `
+    .ver-rua { width: 100%; margin-top: 0.5rem; }
     .topo { margin-bottom: 0.5rem; }
     .nome-ficha { margin: 0.25rem 0; font-size: 1.1875rem; outline: none; }
     .cat { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; font-size: 0.875rem; }
@@ -192,6 +199,7 @@ const NATUREZA: Record<EstabelecimentoDTO['natureza'], string> = {
 })
 export class FichaComponent {
   protected readonly estado = inject(EstadoService);
+  protected readonly rua = inject(RuaService);
   protected readonly ficha = this.estado.ficha;
   protected readonly d = this.ficha.dado;
   protected readonly rotuloSituacao = rotuloSituacao;

@@ -88,6 +88,7 @@ describe('health e meta', () => {
     expect(r.body.porCategoria.hospital).toBe(1);
     expect(Object.keys(r.body.porCategoria)).toHaveLength(10);
     expect(typeof r.body.rotas).toBe('boolean');
+    expect(Object.keys(r.body.mapas).sort()).toEqual(['cesiumIon', 'googleMaps', 'mapillary']);
   });
 });
 

@@ -70,3 +70,12 @@ export function classesLegenda(
     return { cor: cores[i], rotulo };
   });
 }
+
+/** Cor da classe do valor (a mesma regra de `expressaoCor`, para desenhar fora do MapLibre). */
+export function corDaClasse(valor: unknown, quebras: readonly number[], cores: readonly string[]): string {
+  if (valor === null || valor === undefined || valor === '') return COR_SEM_DADO;
+  const n = typeof valor === 'number' ? valor : Number(valor);
+  const paleta = cores.slice(0, quebras.length + 1);
+  if (!Number.isFinite(n)) return paleta[0] ?? COR_SEM_DADO;
+  return paleta[classeDe(n, quebras)] ?? COR_SEM_DADO;
+}

@@ -38,6 +38,7 @@ Variáveis de ambiente (lidas de `.env` em `apps/api` ou na raiz):
 | `TILES_DIR` | `<repo>/data/processed/tiles` | diretório servido em `/tiles` |
 | `VALHALLA_URL` | (vazio) | base do Valhalla; sem ela `/api/rota` → 503 e `/api/meta` traz `rotas: false` |
 | `PG_POOL_MAX` | `10` | conexões por instância (3 na Vercel) |
+| `CESIUM_ION_TOKEN`, `MAPILLARY_TOKEN`, `GOOGLE_MAPS_API_KEY` | (vazio) | tokens de navegador do 3D e do Street View, repassados em `/api/meta` (`mapas`); ADR 0011 |
 | `GEOCODER_URL` | `https://photon.komoot.io` | Photon (geocodificador OSM) usado por `/api/lugares` (ADR 0008) |
 
 Na Vercel (ADR 0007) a entrada é `src/vercel.ts`, empacotada por `infra/vercel/build.mjs`; sem tiles nem Swagger.

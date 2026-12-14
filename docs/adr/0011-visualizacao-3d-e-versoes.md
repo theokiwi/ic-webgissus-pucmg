@@ -1,0 +1,62 @@
+# 0011 · Visualização 3D (CesiumJS), versões gratuita e completa e camadas OSM
+
+**Status:** aceito · 2026-12-14
+
+## Contexto
+O autor quer uma visualização 3D no estilo do Google Earth, com Street View navegável, em que as funções da interface também funcionem, e que rode bem no celular. A biblioteca escolhida pelo autor é o **CesiumJS**. A referência visual é o Dengue-MG 3D (crossgeo.com.br/dengue-mg). Ele usa CesiumJS com Cesium World Terrain ou relevo Terrarium, imagens Esri/Bing, OSM Buildings, exagero vertical, máscara fora de MG e sobrevoo. Não tem Street View, e o 3D é uma página separada do mapa.
+
+O autor também entregou um recorte OSM da Geofabrik em GeoJSON (1,7 GB: vias, uso do solo, água, rios e áreas protegidas).
+
+## Decisões do autor
+- **3D opcional, ao lado do 2D.** O MapLibre continua sendo o padrão.
+- **Duas versões do aplicativo, escolhidas ao abrir o site:**
+  - **Gratuita:** o melhor que dá para fazer com o Cesium ion (plano Community) e com Street View **sempre gratuito, sem cartão de crédito**.
+  - **Completa:** o melhor possível, com os **prédios fotorrealistas do Google** (via Cesium ion) e o **Street View completo do Google**.
+  - O site na Vercel é, por enquanto, de **uso interno**, então custo e cotas não são restrição.
+- **Dados OSM (`geo-data`):** usar **rodovias e avenidas principais com nome**, **áreas protegidas** e **classes de uso do solo**, pelo mesmo caminho dos municípios e setores (ETL → PMTiles). O objetivo é visual. No futuro, esses dados também servem para análises de acesso e rotas.
+- **Classes de uso do solo:** floresta, parque, residencial, lavoura e industrial (proposta aceita pelo autor).
+
+## Decisões técnicas
+
+### Fontes por versão
+| Recurso | Gratuita | Completa | Sem token do ion (desenvolvimento) |
+|---|---|---|---|
+| Relevo | Cesium World Terrain (ion) | igual | Terrain Tiles da AWS (Terrarium, dados abertos) |
+| Imagem | Bing Aerial com rótulos / Bing Road (ion) | igual | Sentinel-2 cloudless (EOX) / CARTO |
+| Prédios | Cesium OSM Buildings (ion) | Google Photorealistic 3D Tiles (ion) de perto, OSM Buildings como reserva | nenhum |
+| Street View | Mapillary (token gratuito) + link "abrir no Google Street View" (Maps URLs, sem chave) | Google Street View na Maps JavaScript API (chave do Google), navegável | link |
+
+- **Tokens:** os tokens de navegador (`CESIUM_ION_TOKEN`, `MAPILLARY_TOKEN`, `GOOGLE_MAPS_API_KEY`) ficam em variáveis de ambiente da API e vão para o front em `GET /api/meta` (`mapas`). Assim dá para trocar sem novo build. São tokens públicos por natureza: restringir por domínio no painel de cada serviço.
+- **Escolha da versão:** aparece na primeira abertura, fica gravada no aparelho (`localStorage`) e pode ser trocada no menu de camadas. `?versao=gratuita|completa` na URL força a escolha.
+
+### Integração no mapa
+- **Mesma interface para 2D e 3D.** O `MapaComponent` fala com um `ControladorMapa`. O MapLibre e o Cesium implementam essa interface, então painéis, busca, pesquisa por tipo, "perto de mim", raio, rota e ficha funcionam nos dois sem mudança. A câmera passa de um modo para o outro.
+- **CesiumJS carregado só no 3D:** o `Cesium.js` (build UMD) e seus Workers/Assets são servidos em `/cesium` e injetados por `<script>` quando o usuário liga o 3D. Nada do Cesium entra no bundle inicial nem no SSR. O TypeScript usa só os tipos do pacote `cesium`.
+- **Camadas vetoriais no 3D:** o Cesium não lê PMTiles/MVT. Um *imagery provider* próprio (`mapa3d/provedor-imagem.ts`) lê os mesmos `.pmtiles` do 2D, decodifica o MVT e desenha cada tile em canvas. Isso cobre o coroplético de municípios, as regiões/macros, os setores, a máscara fora de MG e as camadas OSM. O clique consulta as feições do tile (ponto em polígono) para abrir os mesmos popups do 2D.
+- **Prédios do Google na versão completa:** o tileset cobre o globo, então abaixo de ~6 km de altura o globo (com o coroplético) é escondido e entram os prédios fotorrealistas. Pontos, raio e rota se prendem ao chão e aos tiles 3D (`CLAMP_TO_GROUND` / `classificationType: BOTH`).
+- **Celular:** `requestRenderMode` (só redesenha quando algo muda), erro de tela maior em telas pequenas, MSAA desligado, sem sombras por padrão e cache de tiles menor. Prédios e Street View só carregam sob demanda.
+- **Modo guardado:** o modo (2D/3D), as camadas OSM e as opções do 3D ficam no aparelho (`localStorage`). `?modo=2d|3d` na URL força o modo.
+- **Bundle inicial:** o orçamento de 500 kB já era estourado antes do 3D (504,8 kB). O 3D acrescenta ~20 kB (524,6 kB), porque os controles, o painel do Street View e a escolha de versão ficam em `@defer`.
+
+### Camadas OSM (ETL)
+`pipelines/etl/camadas_osm.py` lê os GeoJSONs da Geofabrik **linha a linha** (sem carregar 1,7 GB na memória), filtra, recorta pelo limite de MG (malha IBGE 2024) e gera três PMTiles em `data/processed/tiles/`:
+
+| Arquivo | Conteúdo | Regra |
+|---|---|---|
+| `osm-rodovias.pmtiles` | camada `rodovias` | `fclass` motorway, trunk, primary, secondary e seus `_link`, **com nome ou número** (`ref`). Classes: rodovia (motorway/trunk), principal (primary), secundária (secondary) |
+| `osm-protegidas.pmtiles` | camada `areas_protegidas` | todas (parques nacionais/estaduais, reservas, IUCN 1–7) |
+| `osm-uso-solo.pmtiles` | camada `uso_solo` | forest→floresta, park→parque, residential→residencial, farmland→lavoura, industrial→industrial |
+
+As regras de filtro e classe ficam em `pipelines/etl/osm.py`, com testes. Água e rios ficam de fora: a imagem de satélite e o mapa-base já os mostram. Os arquivos brutos ficam em `data/raw/osm/geofabrik/`.
+
+## Pendências
+- **Termos do Google (versão completa) antes de abrir ao público:**
+  - logo e atribuição: o Cesium já exibe;
+  - proibição de cache: os tiles do Google não entram no service worker;
+  - geocodificador: o Google pede o geocodificador dele junto com os prédios fotorrealistas, e a busca do site usa Photon/OSM (ADR 0008).
+- **Cota:** 1.000 sessões/mês dos prédios do Google no plano Community do ion.
+- **Análises de acesso e rotas com as camadas OSM:** o roteamento continua no Valhalla (ADR 0005), que lê o mesmo OSM. As análises ainda precisam ser definidas pelo autor.
+
+## Consequências
+- O deploy ganha `/cesium` (~14 MB de estáticos em 343 arquivos, só baixados no 3D) e três PMTiles OSM.
+- Sem os tokens, o 3D funciona com relevo e imagens abertas, mas sem prédios. O Street View fica só no link externo.

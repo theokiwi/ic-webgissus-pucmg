@@ -12,6 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { EstadoService } from '../../core/estado.service';
+import { PreferenciasMapaService, type ModoMapa } from '../../core/preferencias-mapa.service';
+import { VersaoService } from '../../core/versao.service';
+import { RuaComponent } from '../rua/rua.component';
+import { RuaService } from '../rua/rua.service';
+import type { AcoesMapa, Contexto3d, ControladorMapa } from './controlador';
+import { ControlesMapaComponent } from './controles-mapa.component';
+import { EscolhaVersaoComponent } from './escolha-versao.component';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
 import { bboxDoCirculo } from '../../core/geojson';
 import { BottomSheetComponent, type TamanhoFolha } from '../../shared/bottom-sheet.component';
@@ -25,9 +32,24 @@ import { PainelMgComponent } from './painel-mg.component';
 @Component({
   selector: 'app-mapa',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BottomSheetComponent, PainelMgComponent, PainelMunicipioComponent, PainelPertoComponent, FichaComponent],
+  imports: [
+    BottomSheetComponent,
+    PainelMgComponent,
+    PainelMunicipioComponent,
+    PainelPertoComponent,
+    FichaComponent,
+    ControlesMapaComponent,
+    RuaComponent,
+    EscolhaVersaoComponent,
+  ],
   template: `
     <div class="canvas" #canvas role="application" aria-label="Mapa dos estabelecimentos de saúde do SUS em Minas Gerais"></div>
+
+    @if (pronto()) {
+      @defer {
+        <app-controles-mapa [style.top.px]="prefs.modo() === '3d' ? 164 : 132" [girando]="girando()" (girar)="controller()?.girar?.($event)" />
+      }
+    }
 
     @if (!(tela.pequena() && fichaAberta())) {
       <app-bottom-sheet rotulo="de navegação" [(tamanho)]="tamanhoPainel">
@@ -47,7 +69,12 @@ import { PainelMgComponent } from './painel-mg.component';
       </app-bottom-sheet>
     }
 
-    @if (loc.escolhendo()) {
+    @if (rua.escolhendo()) {
+      <div class="barra-escolha" role="region" aria-label="Escolher ponto para ver a rua">
+        <span>Toque no mapa para ver a rua desse ponto.</span>
+        <button type="button" class="btn sec" (click)="rua.escolhendo.set(false)">Cancelar</button>
+      </div>
+    } @else if (loc.escolhendo()) {
       <div class="barra-escolha" role="region" aria-label="Escolher ponto no mapa">
         @if (loc.pontoTocado()) {
           <span>Ponto marcado no mapa.</span>
@@ -61,9 +88,26 @@ import { PainelMgComponent } from './painel-mg.component';
 
     <div class="carregando" aria-live="polite" role="status">
       @if (estado.carregandoGeral() || iniciando()) {
-        <div class="overlay"><span class="giro" aria-hidden="true"></span> Carregando…</div>
+        <div class="overlay"><span class="giro" aria-hidden="true"></span> {{ iniciando() && prefs.modo() === '3d' ? 'Abrindo o globo 3D…' : 'Carregando…' }}</div>
       }
     </div>
+
+    @if (aviso(); as a) {
+      <div class="aviso" role="status">
+        <span>{{ a }}</span>
+        <button type="button" class="fechar-aviso" (click)="aviso.set(null)" aria-label="Fechar aviso">×</button>
+      </div>
+    }
+
+    @defer (when rua.alvo()) {
+      <app-rua />
+    }
+
+    @if (mostrarEscolhaVersao()) {
+      @defer {
+        <app-escolha-versao />
+      }
+    }
 
     @if (estado.erroGeral() ?? erroMapa(); as msg) {
       <div class="faixa-erro" role="alert">
@@ -98,16 +142,39 @@ import { PainelMgComponent } from './painel-mg.component';
       background: #7f1d1d; color: #fff; padding: 0.625rem 1rem; border-radius: 10px;
     }
     @media (max-width: 600px) { .faixa-erro { bottom: auto; top: 12px; } .overlay { top: 60px; } }
+    .aviso {
+      position: absolute; z-index: 11; left: 50%; top: 60px; transform: translateX(-50%); max-width: min(92vw, 520px);
+      display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 10px;
+      background: #263238; color: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.35); font-size: 0.875rem;
+    }
+    .fechar-aviso { min-width: 32px; min-height: 32px; border: 0; background: none; color: inherit; font-size: 1.25rem; cursor: pointer; }
   `,
 })
 export class MapaComponent {
   protected readonly estado = inject(EstadoService);
   protected readonly tela = inject(TelaService);
   protected readonly loc = this.estado.localizacao;
+  protected readonly prefs = inject(PreferenciasMapaService);
+  protected readonly rua = inject(RuaService);
+  private readonly versao = inject(VersaoService);
 
   private readonly canvas = viewChild.required<ElementRef<HTMLElement>>('canvas');
-  private readonly controller = signal<MapaController | null>(null);
-  private readonly pronto = signal(false);
+  protected readonly controller = signal<ControladorMapa | null>(null);
+  protected readonly pronto = signal(false);
+  protected readonly girando = signal(false);
+  protected readonly aviso = signal<string | null>(null);
+  /** Só depois da hidratação (o SSR não sabe a versão escolhida no aparelho). */
+  private readonly renderizado = signal(false);
+  protected readonly mostrarEscolhaVersao = computed(() => this.renderizado() && this.versao.versao() === null);
+  private modoAtivo: ModoMapa | null = null;
+  private geracao = 0;
+  private temporizadorAviso?: ReturnType<typeof setTimeout>;
+
+  private readonly contexto3d = computed<Contexto3d>(() => ({
+    versao: this.versao.versao() ?? 'gratuita',
+    ionToken: this.estado.meta.dado()?.mapas?.cesiumIon ?? null,
+    opcoes: this.prefs.opcoes3d(),
+  }));
   protected readonly iniciando = signal(false);
   protected readonly erroMapa = signal<string | null>(null);
 
@@ -125,26 +192,19 @@ export class MapaComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    afterNextRender(async () => {
-      this.iniciando.set(true);
-      try {
-        const c = await MapaController.criar(this.canvas().nativeElement, {
-          verEstabelecimentos: (cd) => this.estado.selecionarMunicipio(cd),
-          abrirEstabelecimento: (cnes) => this.estado.abrirEstabelecimento(cnes),
-          pertoDeMim: () => void this.estado.pertoDeMim(),
-          pontoTocado: (lat, lon) => this.loc.pontoTocado.set({ lat, lon }),
-          zoomMudou: (z) => this.estado.zoomMapa.set(Math.round(z * 2) / 2),
-          pronto: () => {
-            this.pronto.set(true);
-            this.iniciando.set(false);
-          },
-        });
-        destroyRef.onDestroy(() => c.destruir());
-        this.controller.set(c);
-      } catch {
-        this.erroMapa.set('Não foi possível iniciar o mapa. Verifique se o seu navegador tem WebGL ativado e recarregue a página.');
-        this.iniciando.set(false);
-      }
+    afterNextRender(() => this.renderizado.set(true));
+    destroyRef.onDestroy(() => {
+      this.geracao++;
+      this.controller()?.destruir();
+      clearTimeout(this.temporizadorAviso);
+    });
+
+    // Cria o mapa (2D ou 3D) e troca quando o modo muda; o 3D espera os tokens de /api/meta.
+    effect(() => {
+      if (!this.renderizado()) return;
+      const modo = this.prefs.modo();
+      if (modo === '3d' && this.estado.meta.carregando()) return;
+      untracked(() => void this.trocarMotor(modo));
     });
 
     const comMapa = () => (this.pronto() ? this.controller() : null);
@@ -192,7 +252,24 @@ export class MapaComponent {
     });
     effect(() => {
       const c = comMapa();
-      const escolhendo = this.loc.escolhendo() !== null;
+      if (c) c.definirCamadasOsm(this.prefs.camadas());
+    });
+    effect(() => {
+      const c = comMapa();
+      const ctx = this.contexto3d();
+      if (c?.definirOpcoes3d) c.definirOpcoes3d(ctx);
+    });
+    effect(() => {
+      const c = comMapa();
+      if (c) c.definirMarcadorRua(this.rua.alvo() ? this.rua.posicao() : null);
+    });
+    effect(() => {
+      // Street View aberto: no celular o painel cobre a tela; no computador recolhe o painel de navegação.
+      if (this.rua.alvo() && untracked(() => !this.tela.pequena())) this.tamanhoPainel.set('recolhido');
+    });
+    effect(() => {
+      const c = comMapa();
+      const escolhendo = this.loc.escolhendo() !== null || this.rua.escolhendo();
       if (c) c.definirEscolha(escolhendo);
       if (escolhendo && untracked(() => this.tela.pequena())) this.tamanhoPainel.set('recolhido');
     });
@@ -241,6 +318,79 @@ export class MapaComponent {
       // Com rota desenhada, quem enquadra é o efeito da rota (evita brigar por a câmera).
       if (c && f) untracked(() => this.coordenadasRota() ?? c.focar(f.lon, f.lat, this.folgas(true)));
     });
+  }
+
+  private acoes(geracao: number): AcoesMapa {
+    const atual = () => geracao === this.geracao;
+    return {
+      verEstabelecimentos: (cd) => this.estado.selecionarMunicipio(cd),
+      abrirEstabelecimento: (cnes) => this.estado.abrirEstabelecimento(cnes),
+      pertoDeMim: () => void this.estado.pertoDeMim(),
+      pontoTocado: (lat, lon) => {
+        if (this.rua.escolhendo()) this.rua.abrir({ lat, lon, titulo: 'Ponto escolhido no mapa' });
+        else this.loc.pontoTocado.set({ lat, lon });
+      },
+      zoomMudou: (z) => atual() && this.estado.zoomMapa.set(Math.round(z * 2) / 2),
+      pronto: () => {
+        if (!atual()) return;
+        this.pronto.set(true);
+        this.iniciando.set(false);
+      },
+    };
+  }
+
+  /** Destroi o mapa atual e cria o do modo pedido, na mesma vista. */
+  private async trocarMotor(modo: ModoMapa): Promise<void> {
+    if (modo === this.modoAtivo) return;
+    this.modoAtivo = modo;
+    const geracao = ++this.geracao;
+    const anterior = this.controller();
+    const vista = anterior?.vista() ?? null;
+    this.pronto.set(false);
+    this.girando.set(false);
+    this.controller.set(null);
+    anterior?.destruir();
+    const el = this.canvas().nativeElement;
+    el.replaceChildren();
+    el.className = 'canvas';
+    this.iniciando.set(true);
+    this.erroMapa.set(null);
+    try {
+      let c: ControladorMapa;
+      if (modo === '3d') {
+        const { Mapa3dController } = await import('../mapa3d/mapa3d-controller');
+        c = await Mapa3dController.criar(
+          el,
+          this.acoes(geracao),
+          { aviso: (m) => this.avisar(m), giro: (g) => this.girando.set(g) },
+          this.contexto3d(),
+          vista,
+        );
+      } else {
+        c = await MapaController.criar(el, this.acoes(geracao), vista);
+      }
+      if (geracao !== this.geracao) {
+        c.destruir();
+        return;
+      }
+      this.controller.set(c);
+    } catch {
+      if (geracao !== this.geracao) return;
+      this.iniciando.set(false);
+      if (modo === '3d') {
+        this.avisar('Não foi possível abrir o globo 3D neste aparelho. Voltamos ao mapa 2D.');
+        this.modoAtivo = null;
+        this.prefs.modo.set('2d');
+      } else {
+        this.erroMapa.set('Não foi possível iniciar o mapa. Verifique se o seu navegador tem WebGL ativado e recarregue a página.');
+      }
+    }
+  }
+
+  private avisar(msg: string | null): void {
+    this.aviso.set(msg);
+    clearTimeout(this.temporizadorAviso);
+    if (msg) this.temporizadorAviso = setTimeout(() => this.aviso.set(null), 9000);
   }
 
   /** Margens do enquadramento para não deixar o alvo atrás do painel. */
