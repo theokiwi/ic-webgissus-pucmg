@@ -17,7 +17,9 @@ from functools import cache
 from pathlib import Path
 
 from etl.sentimentos import emocoes as nrc
+from etl.sentimentos.termos import dicionario as termos_servico
 from etl.sentimentos.texto import limpar, tokens
+from etl.sentimentos.vinculo import GRAMATICAIS, TIPOS
 
 LEXICO_SAUDE = Path(__file__).with_name("lexico_saude.tsv")
 
@@ -62,10 +64,16 @@ def classe(compound: float) -> str:
     return "neutro"
 
 
+@cache
+def palavras_do_assunto() -> frozenset[str]:
+    """Palavras dos termos de serviço (com plurais) e dos tipos de unidade, fora as gramaticais."""
+    return frozenset(w for k in (*termos_servico(), *TIPOS) for w in k) - GRAMATICAIS
+
+
 def emocoes(texto: str) -> dict[str, float] | None:
     """Escore de -1 a +1 por eixo do Hourglass. None se o NRC EmoLex não estiver disponível."""
     lex = nrc.lexico()
-    return None if lex is None else nrc.escores(tokens(texto), lex)
+    return None if lex is None else nrc.escores(tokens(texto), lex, palavras_do_assunto())
 
 
 def polos_presentes(emo: dict[str, float] | None) -> list[str]:

@@ -246,3 +246,13 @@ def test_leitura_do_nrc_e_eixos_do_hourglass():
     e = escores(tokens("Feliz com o atendimento, mas com raiva da fila"), lex)
     assert e == {"introspeccao": 1.0, "temperamento": 0.0, "atitude": 1.0, "sensibilidade": 1.0}
     assert polos_presentes(e) == ["alegria", "agrado", "entusiasmo"]
+
+
+def test_palavras_do_assunto_nao_contam_como_emocao():
+    from etl.sentimentos.emocoes import escores
+    from etl.sentimentos.sentimento import palavras_do_assunto
+    lex = {"hospital": frozenset({"fear", "trust"}), "medo": frozenset({"fear"})}
+    assert {"hospital", "hospitais", "upa", "vacina", "exame"} <= palavras_do_assunto()
+    assert "de" not in palavras_do_assunto()
+    e = escores(tokens("Fiquei com medo no hospital"), lex, palavras_do_assunto())
+    assert e["sensibilidade"] == -1.0 and e["temperamento"] == 0.0

@@ -9,7 +9,9 @@ Mapeamento Plutchik → Hourglass (P5, aprovado):
   temperamento:  calma ← trust           | raiva ← anger
   atitude:       agrado ← trust + joy    | aversão ← disgust
   sensibilidade: entusiasmo ← anticipation | medo ← fear
-(surprise fica de fora). Escore do eixo = (positivas − negativas) / (positivas + negativas), de -1 a +1;
+(surprise fica de fora). As palavras dos termos de serviço (P1) e dos tipos de unidade não contam:
+no NRC, "hospital" carrega medo/tristeza/confiança e "remédio" alegria, e elas estão em quase todo post.
+Escore do eixo = (positivas − negativas) / (positivas + negativas), de -1 a +1;
 0 quando o texto não tem palavra do eixo.
 """
 
@@ -78,9 +80,13 @@ def lexico() -> dict[str, frozenset[str]] | None:
         return ler_nrc(f)
 
 
-def escores(toks: Iterable[str], lex: dict[str, frozenset[str]]) -> dict[str, float]:
+def escores(toks: Iterable[str], lex: dict[str, frozenset[str]],
+            ignorar: frozenset[str] = frozenset()) -> dict[str, float]:
+    """Escores por eixo. `ignorar`: palavras do assunto (hospital, exame…) que não contam como emoção."""
     cont: dict[str, int] = dict.fromkeys(EMOCOES_NRC, 0)
     for t in toks:
+        if t in ignorar:
+            continue
         for e in lex.get(t, ()):
             cont[e] += 1
     out = {}
