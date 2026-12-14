@@ -11,6 +11,11 @@ export class MetaService {
     @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
+  /** Tokens de navegador (públicos por natureza; restritos por domínio no painel de cada serviço). */
+  private token(nome: string): string | null {
+    return this.config.get<string>(nome)?.trim() || null;
+  }
+
   async obter(): Promise<MetaDTO> {
     const carga = await this.repo.ultimaCarga();
     if (!carga) throw new NotFoundException('Nenhuma carga registrada');
@@ -26,6 +31,11 @@ export class MetaService {
       totais,
       porCategoria,
       rotas: Boolean(this.config.get<string>('VALHALLA_URL')),
+      mapas: {
+        cesiumIon: this.token('CESIUM_ION_TOKEN'),
+        mapillary: this.token('MAPILLARY_TOKEN'),
+        googleMaps: this.token('GOOGLE_MAPS_API_KEY'),
+      },
     };
   }
 }

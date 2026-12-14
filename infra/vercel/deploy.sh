@@ -34,6 +34,15 @@ echo "▸ DATABASE_URL ($ALVO) — valor não exibido"
 # O valor vai pela entrada padrão, nunca na linha de comando.
 printf '%s' "$URL_BANCO" | vercel env add DATABASE_URL --environment "$ALVO" --force --sensitive >/dev/null
 
+# Tokens de navegador do 3D e do Street View (ADR 0011), se definidos em .env.vercel.
+for VAR in CESIUM_ION_TOKEN MAPILLARY_TOKEN GOOGLE_MAPS_API_KEY; do
+  VALOR="$(grep -E "^$VAR=" .env.vercel | head -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/' || true)"
+  if [[ -n "$VALOR" ]]; then
+    echo "▸ $VAR ($ALVO) — valor não exibido"
+    printf '%s' "$VALOR" | vercel env add "$VAR" --environment "$ALVO" --force >/dev/null
+  fi
+done
+
 node infra/vercel/build.mjs
 
 echo "▸ enviando para a Vercel"

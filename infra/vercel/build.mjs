@@ -22,6 +22,8 @@ const WEB_DIST = join(RAIZ, 'apps/web/dist/web');
 const API_DIST = join(RAIZ, 'apps/api/dist');
 const TILES = join(RAIZ, 'data/processed/tiles');
 const TILES_ESPERADOS = ['municipios.pmtiles', 'regioes.pmtiles', 'setores.pmtiles'];
+// Camadas OSM (ADR 0011): opcionais; sem elas o mapa só não oferece essas camadas.
+const TILES_OPCIONAIS = ['osm-rodovias.pmtiles', 'osm-protegidas.pmtiles', 'osm-uso-solo.pmtiles'];
 const REGIAO = process.env.VERCEL_REGIAO ?? 'gru1'; // São Paulo, perto do Neon sa-east-1
 const RUNTIME = 'nodejs22.x';
 
@@ -56,6 +58,10 @@ const estatico = join(SAIDA, 'static');
 cpSync(join(WEB_DIST, 'browser'), estatico, { recursive: true });
 mkdirSync(join(estatico, 'tiles'));
 for (const t of TILES_ESPERADOS) cpSync(join(TILES, t), join(estatico, 'tiles', t));
+for (const t of TILES_OPCIONAIS) {
+  if (existsSync(join(TILES, t))) cpSync(join(TILES, t), join(estatico, 'tiles', t));
+  else console.warn(`  aviso: falta ${t} (pipelines/run.sh etl/camadas_osm.py); a camada some do mapa`);
+}
 
 // 3. função da API ----------------------------------------------------------------------------------
 passo('função da API (esbuild)');
