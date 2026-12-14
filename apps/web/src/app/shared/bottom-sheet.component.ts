@@ -44,15 +44,15 @@ const CICLO: TamanhoFolha[] = ['recolhido', 'meio', 'cheio'];
     .folha {
       position: absolute; z-index: 5; top: 12px; left: 12px; width: 380px;
       max-height: calc(100% - 24px); display: flex; flex-direction: column;
-      background: var(--superficie); color: var(--texto); border-radius: 10px;
-      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.3);
+      background: var(--superficie); color: var(--texto); border-radius: 18px;
+      box-shadow: 0 6px 26px rgba(13, 41, 76, 0.17);
     }
     .folha.direita { left: auto; right: 12px; width: 360px; }
-    .conteudo { overflow-y: auto; padding: 0.875rem; overscroll-behavior: contain; }
+    .conteudo { overflow-y: auto; padding: 1.25rem; overscroll-behavior: contain; }
     .alca { display: none; }
     @media (max-width: 600px) {
       .folha, .folha.direita {
-        top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: none;
+        top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 100%;
         border-radius: 16px 16px 0 0; transition: height 0.2s ease;
       }
       .folha.arrastando { transition: none; }

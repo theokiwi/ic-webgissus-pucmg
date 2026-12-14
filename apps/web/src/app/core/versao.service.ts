@@ -22,7 +22,7 @@ export class VersaoService {
   private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly doc = inject(DOCUMENT);
 
-  /** null = ainda não escolhida (mostra a tela de escolha). No SSR fica sempre null. */
+  /** null = antes da inicialização. No SSR fica sempre null. */
   readonly versao = signal<Versao | null>(null);
   readonly completa = computed(() => this.versao() === 'completa');
   /** A tela de escolha foi reaberta (botão "Versão" no mapa). */
@@ -34,7 +34,7 @@ export class VersaoService {
     const daUrl = lerVersao(new URLSearchParams(this.doc.location.search).get('versao'));
     const salva = lerVersao(this.armazenada());
     if (daUrl) this.escolher(daUrl);
-    else this.versao.set(salva);
+    else this.versao.set(salva ?? 'gratuita');
   }
 
   /** Reabre a tela de escolha para trocar de versão. */
