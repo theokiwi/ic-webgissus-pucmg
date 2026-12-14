@@ -162,6 +162,9 @@ Decisões técnicas da mesma revisão:
 - **Unidade com nome de município.** Quando o nome sem o tipo é igual ao de um município de MG, o nome não aceita preposição: "UBS Contagem" é a unidade, "posto de saúde de Contagem" é o município.
 - **Mastodon.** A busca de texto usa uma conta no **mastodon.social**, que é a instância com maior visão da federação e tem cadastro aberto. As instâncias brasileiras têm de 90 a 350 usuários ativos por mês. As hashtags são lidas sem conta no mastodon.social, no mastodon.com.br e no bolha.us. Instância fora do ar é pulada, e isso fica registrado na coleta.
 
+- **Emoções sem as palavras do assunto.** No NRC, "hospital" carrega medo, tristeza e confiança; "remédio" carrega alegria. Como essas palavras estão em quase todo post, as palavras dos termos de serviço (P1) e dos tipos de unidade não contam como emoção. *A confirmar pelo autor.*
+- **Crédito do NRC.** Os termos de uso exigem crédito na página da aplicação: "This application makes use of the NRC Emotion Lexicon, created by Saif M. Mohammad and Peter D. Turney at the National Research Council Canada", com link para a página do léxico.
+
 Limitação conhecida: nome de unidade único em MG mas comum no país ("Santa Casa de Caridade") casa mesmo quando o post fala de outro estado.
 
 ## Custo das grandes redes (consulta de dez/2026, para decisão futura)
