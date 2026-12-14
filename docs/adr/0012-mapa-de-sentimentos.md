@@ -1,6 +1,6 @@
 # 0012 · Mapa de sentimentos: o que se diz nas redes sobre as unidades e serviços do SUS
 
-**Status:** proposto · 2026-12-14. As decisões do autor estão fechadas. Os itens em "Propostas aguardando aprovação" só viram regra depois do ok do autor.
+**Status:** aceito · 2026-12-14. As propostas P1–P5 foram aprovadas pelo autor no mesmo dia.
 
 ## Contexto
 A referência é o AllOverTheMap Social Media (alloverthemap.online/socialmedia). O usuário escolhe um lugar, um raio e termos opcionais. O site mostra no mapa os posts públicos próximos, com:
@@ -101,7 +101,7 @@ Um schema próprio, `sentimentos`, no mesmo Postgres:
 - O aviso fixo diz que ironia e sarcasmo enganam o léxico e que são só posts públicos dos últimos 7 dias.
 - A branch do 3D (`feat/visualizacao-3d-dados-geograficos`, ADR 0011) troca o mapa por um `ControladorMapa`. Quando as duas branches se encontrarem, `/sentimentos` passa a usar essa interface.
 
-## Propostas aguardando aprovação do autor
+## Regras propostas pelo agente e aprovadas pelo autor (P1–P5)
 
 **P1. Termos de serviço**, organizados pelas categorias do ADR 0003. A busca não diferencia maiúsculas nem acentos, e casa palavras inteiras.
 
