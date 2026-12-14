@@ -43,19 +43,20 @@ describe('parseProximos', () => {
   it('aplica padrões', () => {
     expect(parseProximos(ok)).toEqual({ lat: -19.9, lon: -43.9, categoria: null, limite: 20, raioKm: 30 });
   });
-  it('aceita valores no teto', () => {
-    expect(parseProximos({ ...ok, limite: '50', raioKm: '100', categoria: 'farmacia' })).toMatchObject({
-      limite: 50,
+  it('aceita valores no teto e raio em metros (0.5 km)', () => {
+    expect(parseProximos({ ...ok, limite: '500', raioKm: '100', categoria: 'farmacia' })).toMatchObject({
+      limite: 500,
       raioKm: 100,
       categoria: 'farmacia',
     });
+    expect(parseProximos({ ...ok, raioKm: '0.5' }).raioKm).toBe(0.5);
   });
   it.each([
     { lat: '-19.9' },
     { lat: 'x', lon: '-43.9' },
     { lat: '-10', lon: '-43.9' },
     { lat: '-19.9', lon: '-38' },
-    { ...ok, limite: '51' },
+    { ...ok, limite: '501' },
     { ...ok, limite: '0' },
     { ...ok, limite: '1.5' },
     { ...ok, raioKm: '101' },

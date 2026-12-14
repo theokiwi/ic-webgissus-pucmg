@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "infra/dev.sh",
     "dev:web": "pnpm --filter web start",
     "dev:api": "pnpm --filter api start:dev",
     "build": "pnpm -r build",

@@ -65,17 +65,20 @@ describe('EstadoService', () => {
     const req = http.expectOne((r) => r.url === '/api/estabelecimentos/proximos');
     expect(req.request.params.get('categoria')).toBe('urgencia');
     expect(req.request.params.get('raioKm')).toBe('100');
-    expect(req.request.params.get('limite')).toBe('20');
+    expect(req.request.params.get('limite')).toBe('500');
     req.flush([]);
     await new Promise((r) => setTimeout(r));
     expect(estado.perto.dado()).toEqual([]);
   });
 
-  it('irParaPerto arredonda o ponto na URL e ampliarRaio muda para 100 km', async () => {
+  it('irParaPerto arredonda o ponto na URL, ampliarRaio avança e definirRaio troca o raio', async () => {
     estado.irParaPerto({ lat: -19.91912345, lon: -43.93861234 });
     await new Promise((r) => setTimeout(r, 20));
     expect(router.url).toBe('/perto?lat=-19.9191&lon=-43.9386');
     estado.ampliarRaio();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.url).toBe('/perto?lat=-19.9191&lon=-43.9386&raio=1');
+    estado.definirRaio(100);
     await new Promise((r) => setTimeout(r, 20));
     expect(router.url).toBe('/perto?lat=-19.9191&lon=-43.9386&raio=100');
   });

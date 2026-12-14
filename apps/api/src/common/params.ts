@@ -5,7 +5,7 @@ import { ehCategoria } from './categorias.js';
 /** Envelope generoso de Minas Gerais. */
 export const ENVELOPE_MG = { latMin: -24, latMax: -13, lonMin: -52, lonMax: -39 } as const;
 
-export const LIMITE_PROXIMOS = { padrao: 20, max: 50 } as const;
+export const LIMITE_PROXIMOS = { padrao: 20, max: 500 } as const;
 export const RAIO_KM = { padrao: 30, max: 100 } as const;
 export const LIMITE_BUSCA = { padrao: 10, max: 50 } as const;
 export const BUSCA_MIN_CHARS = 3;

@@ -1,7 +1,7 @@
 import { CATEGORIAS, type BBox } from '@webgissus/domain';
 import type { GeoJSONSource, IControl, LngLatLike, Map as MlMap, MapGeoJSONFeature, Popup } from 'maplibre-gl';
 import { COR_SEM_DADO, expressaoCor } from '../../core/escala';
-import type { PontoFeature } from '../../core/geojson';
+import { circuloGeoJSON, type PontoFeature } from '../../core/geojson';
 import type { Tema } from '../../core/temas';
 import { decimal, numero } from '../../shared/formatadores';
 import { COR_SEM_DENSIDADE, CORES_DENSIDADE_SETOR, QUEBRAS_DENSIDADE_SETOR, ZOOM_MINIMO_SETORES } from '../../core/setores';
@@ -344,6 +344,20 @@ export class MapaController {
       },
     });
 
+    m.addSource('raio', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({
+      id: 'raio-fill',
+      type: 'fill',
+      source: 'raio',
+      paint: { 'fill-color': '#1565c0', 'fill-opacity': 0.1 },
+    });
+    m.addLayer({
+      id: 'raio-borda',
+      type: 'line',
+      source: 'raio',
+      paint: { 'line-color': '#1565c0', 'line-width': 2.5, 'line-opacity': 0.85 },
+    });
+
     // Resultados de "perto de mim", posição do usuário e ponto tocado ficam por cima de tudo.
     m.addSource('perto', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addLayer({
@@ -519,6 +533,12 @@ export class MapaController {
   aproximarAte(zoom: number, folgas: Folgas): void {
     if (this.map.getZoom() >= zoom) return;
     this.map.easeTo({ zoom, padding: folgas, duration: 800 });
+  }
+
+  /** Desenha (ou limpa) o círculo do raio ativo em torno do ponto de busca. */
+  definirCirculoRaio(centro: { lat: number; lon: number } | null, raioKm: number): void {
+    const features = centro ? [circuloGeoJSON(centro, raioKm * 1000)] : [];
+    (this.map.getSource('raio') as GeoJSONSource).setData({ type: 'FeatureCollection', features } as never);
   }
 
   /** Resultados de "perto de mim", numerados na ordem da lista. */
