@@ -18,7 +18,7 @@ import { conteudoPopupMunicipio, conteudoPopupSetor } from '../mapa/mapa-control
 import { carregarCesium, ehMovel, type Cesium, type CesiumNS } from './cesium';
 import * as desenho from './desenho';
 import * as icones from './icones';
-import { criarProvedor } from './provedor-imagem';
+import { criarProvedor, type Parte } from './provedor-imagem';
 import { criarTerrenoTerrarium } from './terreno';
 import { FonteVetorial, type Limites } from './vetorial';
 
@@ -29,8 +29,20 @@ export interface Eventos3d {
 }
 
 type Slot = 'usoSolo' | 'protegidas' | 'mascara' | 'coropletico' | 'setores' | 'regioes' | 'selecao' | 'rodovias';
-/** Ordem das camadas de imagem, de baixo para cima (acima da imagem de base). */
-const ORDEM: Slot[] = ['usoSolo', 'protegidas', 'mascara', 'coropletico', 'setores', 'regioes', 'selecao', 'rodovias'];
+type Grupo = 'abaixo' | 'mascara' | 'coropletico' | 'acima';
+/**
+ * Camadas de imagem acima da base, de baixo para cima, e os desenhos de cada uma (também de baixo para cima).
+ * Poucas camadas: cada uma é mais uma textura misturada em todo pixel do globo. O coroplético fica sozinho
+ * porque a opacidade dele muda ao entrar num município; a máscara, porque some vista do espaço.
+ */
+const GRUPOS: [Grupo, Slot[]][] = [
+  ['abaixo', ['usoSolo', 'protegidas']],
+  ['mascara', ['mascara']],
+  ['coropletico', ['coropletico']],
+  ['acima', ['setores', 'regioes', 'selecao', 'rodovias']],
+];
+const GRUPO_DO_SLOT = new Map<Slot, Grupo>(GRUPOS.flatMap(([g, slots]) => slots.map((s) => [s, g] as [Slot, Grupo])));
+type ParteSlot = Parte & { osm?: boolean };
 
 const LIMITES_MASCARA: Limites = { oeste: -62, sul: -32, leste: -30, norte: -6 };
 /** Abaixo desta altura (m) entram os prédios do Google e o globo (com o coroplético) sai. */
@@ -55,7 +67,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe?: string, text
 export class Mapa3dController implements ControladorMapa {
   private viewer!: CesiumNS.Viewer;
   private handler!: CesiumNS.ScreenSpaceEventHandler;
-  private readonly camadas = new Map<Slot, CesiumNS.ImageryLayer>();
+  private readonly partes = new Map<Slot, ParteSlot>();
+  private readonly camadas = new Map<Grupo, CesiumNS.ImageryLayer>();
   private base: CesiumNS.ImageryLayer | null = null;
   private municipios!: FonteVetorial;
   private regioesFonte!: FonteVetorial;
@@ -92,6 +105,8 @@ export class Mapa3dController implements ControladorMapa {
   /** O app já pediu um enquadramento (cancela o voo de abertura). */
   private cameraPedida = false;
   private agendado = false;
+  /** Câmera em movimento (arrasto, zoom, voo): o hover espera parar. */
+  private cameraMovendo = false;
   private destruido = false;
   private readonly movel = ehMovel();
   private readonly comHover = matchMedia('(hover: hover)').matches;
@@ -155,6 +170,9 @@ export class Mapa3dController implements ControladorMapa {
     });
     const s = this.viewer.scene;
     s.globe.depthTestAgainstTerrain = true;
+    // Sem prédios do Google, nada de leitura de profundidade: o controle de câmera faria um readPixels
+    // (que espera a GPU) a cada quadro de zoom/arrasto, e o hover também. O raio contra o relevo basta.
+    s.useDepthPicking = false;
     s.globe.baseColor = C.Color.fromCssColorString('#dfe6ea');
     s.globe.maximumScreenSpaceError = this.movel ? 3 : 2;
     s.globe.tileCacheSize = this.movel ? 60 : 200;
@@ -166,19 +184,8 @@ export class Mapa3dController implements ControladorMapa {
     this.viewer.clock.shouldAnimate = false;
 
     this.trocarBase();
-    this.colocar(
-      'mascara',
-      criarProvedor(C, {
-        fonte: this.municipios,
-        desenhar: desenho.mascara,
-        limites: LIMITES_MASCARA,
-        foraDaFonte: (g) => {
-          g.fillStyle = desenho.COR_MASCARA;
-          g.fillRect(0, 0, 256, 256);
-        },
-      }),
-    );
-    this.colocar('regioes', criarProvedor(C, { fonte: this.regioesFonte, desenhar: desenho.regioes }));
+    this.colocar('mascara', { fonte: this.municipios, desenhar: desenho.mascara });
+    this.colocar('regioes', { fonte: this.regioesFonte, desenhar: desenho.regioes });
 
     this.estab = new C.CustomDataSource('estab');
     this.configurarClusters();
@@ -225,24 +232,84 @@ export class Mapa3dController implements ControladorMapa {
 
   // --- camadas de imagem -------------------------------------------------------------------------
 
-  /** Põe (ou tira, com `null`) a camada do slot na posição certa da pilha. */
-  private colocar(slot: Slot, provedor: CesiumNS.ImageryProvider | null, alfa = 1): CesiumNS.ImageryLayer | null {
+  /** Põe (ou tira, com `null`) o desenho do slot e remonta a camada do grupo dele. */
+  private colocar(slot: Slot, parte: ParteSlot | null): void {
+    if (parte) this.partes.set(slot, parte);
+    else this.partes.delete(slot);
+    this.montar(GRUPO_DO_SLOT.get(slot)!);
+  }
+
+  private montar(grupo: Grupo): void {
+    const slots = GRUPOS.find(([g]) => g === grupo)![1];
+    const partes = slots.flatMap((s) => this.partes.get(s) ?? []);
+    let nova: CesiumNS.ImageryLayer | null = null;
+    if (partes.length) {
+      const provedor = criarProvedor(this.C, {
+        partes,
+        credito: partes.some((p) => p.osm) ? '© OpenStreetMap' : undefined,
+        ...(grupo === 'mascara'
+          ? {
+              limites: LIMITES_MASCARA,
+              foraDaFonte: (g: CanvasRenderingContext2D) => {
+                g.fillStyle = desenho.COR_MASCARA;
+                g.fillRect(0, 0, 256, 256);
+              },
+            }
+          : {}),
+      });
+      nova = new this.C.ImageryLayer(provedor, { alpha: grupo === 'coropletico' ? this.opacidadeMunicipios() : 1 });
+      if (grupo === 'mascara') nova.show = this.viewer.camera.positionCartographic.height < ALTURA_MASCARA;
+    }
+    this.trocarCamada(grupo, nova);
+  }
+
+  /**
+   * Troca a camada do grupo. A nova entra logo acima da antiga, que só sai quando os tiles novos chegam
+   * (senão o desenho piscaria a cada mudança de seleção, tema ou camada).
+   */
+  private trocarCamada(grupo: Grupo, nova: CesiumNS.ImageryLayer | null): void {
     const camadas = this.viewer.imageryLayers;
-    const antiga = this.camadas.get(slot);
+    const antiga = this.camadas.get(grupo);
+    if (nova) {
+      let indice: number;
+      if (antiga) indice = camadas.indexOf(antiga) + 1;
+      else {
+        const abaixo = GRUPOS.slice(0, GRUPOS.findIndex(([g]) => g === grupo))
+          .map(([g]) => this.camadas.get(g))
+          .filter((c): c is CesiumNS.ImageryLayer => Boolean(c));
+        const referencia = abaixo.at(-1) ?? this.base;
+        indice = referencia ? camadas.indexOf(referencia) + 1 : 0;
+      }
+      camadas.add(nova, indice);
+      this.camadas.set(grupo, nova);
+    } else {
+      this.camadas.delete(grupo);
+    }
     if (antiga) {
-      camadas.remove(antiga, true);
-      this.camadas.delete(slot);
+      if (nova) this.removerQuandoCarregar(antiga);
+      else camadas.remove(antiga, true);
     }
-    if (!provedor) {
-      this.render();
-      return null;
-    }
-    const abaixo = ORDEM.slice(0, ORDEM.indexOf(slot)).filter((s) => this.camadas.has(s)).length;
-    const nova = new this.C.ImageryLayer(provedor, { alpha: alfa });
-    camadas.add(nova, (this.base ? 1 : 0) + abaixo);
-    this.camadas.set(slot, nova);
     this.render();
-    return nova;
+  }
+
+  private removerQuandoCarregar(antiga: CesiumNS.ImageryLayer): void {
+    const globo = this.viewer.scene.globe;
+    let carregando = false;
+    let feito = false;
+    const tirar = () => {
+      if (feito) return;
+      feito = true;
+      ouvinte();
+      clearTimeout(limite);
+      if (this.destruido || !this.viewer.imageryLayers.contains(antiga)) return;
+      this.viewer.imageryLayers.remove(antiga, true);
+      this.render();
+    };
+    const ouvinte = globo.tileLoadProgressEvent.addEventListener((fila: number) => {
+      if (fila > 0) carregando = true;
+      else if (carregando) tirar();
+    });
+    const limite = setTimeout(tirar, 2500);
   }
 
   private trocarBase(): void {
@@ -279,11 +346,7 @@ export class Mapa3dController implements ControladorMapa {
   private atualizarCoropletico(): void {
     if (!this.tema) return;
     const { prop, quebras, cores } = this.tema;
-    this.colocar(
-      'coropletico',
-      criarProvedor(this.C, { fonte: this.municipios, desenhar: desenho.coropletico(prop, quebras, cores) }),
-      this.opacidadeMunicipios(),
-    );
+    this.colocar('coropletico', { fonte: this.municipios, desenhar: desenho.coropletico(prop, quebras, cores) });
   }
 
   private opacidadeMunicipios(): number {
@@ -393,6 +456,8 @@ export class Mapa3dController implements ControladorMapa {
     const esconderGlobo = google && (globoFora || Boolean(this.google?.tilesLoaded));
     if (this.viewer.scene.globe.show === esconderGlobo) {
       this.viewer.scene.globe.show = !esconderGlobo;
+      // Sem globo, a câmera e o clique só acham o chão pela profundidade dos tiles do Google.
+      this.viewer.scene.useDepthPicking = esconderGlobo;
       this.render();
     }
   }
@@ -421,6 +486,11 @@ export class Mapa3dController implements ControladorMapa {
     const cam = this.viewer.camera;
     cam.percentageChanged = 0.02;
     cam.changed.addEventListener(() => this.agendarCamera());
+    cam.moveStart.addEventListener(() => {
+      this.cameraMovendo = true;
+      this.dica.hidden = true;
+    });
+    cam.moveEnd.addEventListener(() => (this.cameraMovendo = false));
     s.postRender.addEventListener(() => this.posicionarPopup());
     this.dica = this.anexar(el('div', 'dica-3d'));
     this.dica.hidden = true;
@@ -493,11 +563,13 @@ export class Mapa3dController implements ControladorMapa {
   }
 
   private async passarMouse(pos: CesiumNS.Cartesian2): Promise<void> {
-    if (this.emMunicipio || this.escolhendo || this.setoresVisiveis() || this.popup) {
+    if (this.cameraMovendo || this.emMunicipio || this.escolhendo || this.setoresVisiveis() || this.popup) {
       this.dica.hidden = true;
       return;
     }
-    const pego = this.viewer.scene.pick(pos) as { id?: unknown } | undefined;
+    // scene.pick redesenha a cena num buffer à parte e lê a GPU: só vale a pena se houver pontos na tela.
+    const temPontos = this.estab.entities.values.length + this.perto.entities.values.length + this.extras.entities.values.length > 0;
+    const pego = temPontos ? (this.viewer.scene.pick(pos) as { id?: unknown } | undefined) : undefined;
     const canvas = this.viewer.scene.canvas;
     canvas.style.cursor = pego?.id ? 'pointer' : '';
     if (pego?.id) {
@@ -674,7 +746,7 @@ export class Mapa3dController implements ControladorMapa {
     this.fecharPopup();
     this.dica.hidden = true;
     this.atualizarOpacidade();
-    this.colocar('selecao', cd ? criarProvedor(this.C, { fonte: this.municipios, desenhar: desenho.selecao(cd) }) : null);
+    this.colocar('selecao', cd ? { fonte: this.municipios, desenhar: desenho.selecao(cd) } : null);
   }
 
   definirPertoAtivo(ativo: boolean): void {
@@ -784,7 +856,7 @@ export class Mapa3dController implements ControladorMapa {
     this.setoresLigados = ligado;
     const fonte = this.setoresFonte;
     // Nível do Cesium (256 px) = zoom do MapLibre + 1.
-    this.colocar('setores', ligado && fonte ? criarProvedor(this.C, { fonte, desenhar: desenho.setores, nivelMinimoVisivel: ZOOM_MINIMO_SETORES + 1 }) : null, 0.72);
+    this.colocar('setores', ligado && fonte ? { fonte, desenhar: desenho.setores, alfa: 0.72, nivelMinimoVisivel: ZOOM_MINIMO_SETORES + 1 } : null);
   }
 
   aproximarAte(zoom: number, folgas: Folgas): void {
@@ -908,14 +980,14 @@ export class Mapa3dController implements ControladorMapa {
     ];
     for (const [nome, slot, desenhar] of pares) {
       if (!camadas[nome]) {
-        if (this.camadas.has(slot)) this.colocar(slot, null);
+        if (this.partes.has(slot)) this.colocar(slot, null);
         continue;
       }
-      if (this.camadas.has(slot)) continue;
+      if (this.partes.has(slot)) continue;
       void this.fonteOsm(nome).then((fonte) => {
         // Ainda ligada e ainda sem camada (o usuário pode ter desligado enquanto carregava).
-        if (!fonte || this.destruido || !this.camadasOsm[nome] || this.camadas.has(slot)) return;
-        this.colocar(slot, criarProvedor(this.C, { fonte, desenhar, credito: '© OpenStreetMap' }));
+        if (!fonte || this.destruido || !this.camadasOsm[nome] || this.partes.has(slot)) return;
+        this.colocar(slot, { fonte, desenhar, osm: true });
       });
     }
   }

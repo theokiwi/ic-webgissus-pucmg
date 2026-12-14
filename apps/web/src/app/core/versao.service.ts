@@ -25,6 +25,8 @@ export class VersaoService {
   /** null = ainda não escolhida (mostra a tela de escolha). No SSR fica sempre null. */
   readonly versao = signal<Versao | null>(null);
   readonly completa = computed(() => this.versao() === 'completa');
+  /** A tela de escolha foi reaberta (botão "Versão" no mapa). */
+  readonly escolhendo = signal(false);
 
   constructor() {
     if (!this.navegador) return;
@@ -35,8 +37,18 @@ export class VersaoService {
     else this.versao.set(salva);
   }
 
+  /** Reabre a tela de escolha para trocar de versão. */
+  abrirEscolha(): void {
+    this.escolhendo.set(true);
+  }
+
+  fecharEscolha(): void {
+    this.escolhendo.set(false);
+  }
+
   escolher(v: Versao): void {
     this.versao.set(v);
+    this.escolhendo.set(false);
     try {
       localStorage.setItem(CHAVE, v);
     } catch {
