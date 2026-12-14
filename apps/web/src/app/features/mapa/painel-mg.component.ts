@@ -20,6 +20,7 @@ import { SeletoresComponent } from './seletores.component';
   imports: [CabecalhoPainelComponent, BuscaLugarComponent, BuscaGlobalComponent, SeletoresComponent, PesquisaTipoComponent, LegendaComponent, ControleSetoresComponent, RouterLink],
   template: `
     <app-cabecalho-painel />
+    <a class="btn sec sentimentos" routerLink="/sentimentos">Mapa de sentimentos <span aria-hidden="true">→</span></a>
 
     <section class="secao" aria-labelledby="t-encontrar">
       <h2 class="secao-titulo" id="t-encontrar">Encontrar atendimento</h2>
@@ -92,11 +93,13 @@ import { SeletoresComponent } from './seletores.component';
           Malha e população: IBGE · Estabelecimentos: CNES/DATASUS (apenas os que atendem pelo SUS). Mapa base: © OpenStreetMap,
           OpenFreeMap.
         </p>
-        <p><a routerLink="/sentimentos">O que se diz nas redes</a> · <a routerLink="/sobre">Sobre e fontes dos dados</a> · <a routerLink="/privacidade">Privacidade</a></p>
+        <p><a routerLink="/sobre">Sobre e fontes dos dados</a> · <a routerLink="/privacidade">Privacidade</a></p>
       </footer>
     </section>
   `,
   styles: `
+    .sentimentos { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; text-decoration: none; }
+    .sentimentos:hover { text-decoration: underline; }
     .perto { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 48px; font-size: 1rem; }
     .abas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .abas button {

@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { EstadoService } from '../../core/estado.service';
 import { VersaoService, type Versao } from '../../core/versao.service';
 
 /** Escolha da versão na primeira abertura (ADR 0011). Fica gravada; o botão "Versão" do mapa reabre esta tela. */
 @Component({
   selector: 'app-escolha-versao',
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'atual() && versao.fecharEscolha()' },
   template: `
@@ -35,10 +37,12 @@ import { VersaoService, type Versao } from '../../core/versao.service';
           </button>
         </div>
         <p class="nota">Uso interno: os prédios do Google têm uma cota mensal limitada (Cesium ion).</p>
+        <a class="sentimentos" routerLink="/sentimentos">Mapa de sentimentos nas redes sociais →</a>
       </section>
     </div>
   `,
   styles: `
+    .sentimentos { display: flex; align-items: center; min-height: 44px; color: var(--primaria); font-weight: 600; }
     .fundo { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem; background: rgba(15, 23, 42, 0.55); }
     .caixa { width: min(640px, 100%); max-height: 100%; overflow: auto; background: var(--superficie); color: var(--texto); border-radius: 16px; padding: 1.25rem; box-shadow: 0 10px 40px rgba(0,0,0,.45); }
     header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
