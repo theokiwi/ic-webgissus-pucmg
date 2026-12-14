@@ -27,7 +27,7 @@ O autor também entregou um recorte OSM da Geofabrik em GeoJSON (1,7 GB: vias, u
 | Street View | Mapillary (token gratuito) + link "abrir no Google Street View" (Maps URLs, sem chave) | Google Street View na Maps JavaScript API (chave do Google), navegável | link |
 
 - **Tokens:** os tokens de navegador (`CESIUM_ION_TOKEN`, `MAPILLARY_TOKEN`, `GOOGLE_MAPS_API_KEY`) ficam em variáveis de ambiente da API e vão para o front em `GET /api/meta` (`mapas`). Assim dá para trocar sem novo build. São tokens públicos por natureza: restringir por domínio no painel de cada serviço.
-- **Escolha da versão:** aparece na primeira abertura, fica gravada no aparelho (`localStorage`) e pode ser trocada no menu de camadas. `?versao=gratuita|completa` na URL força a escolha.
+- **Escolha da versão:** aparece na primeira abertura, fica gravada no aparelho (`localStorage`) e pode ser trocada pelo botão com o nome da versão (“Gratuita”/“Completa”), na coluna de botões do mapa. `?versao=gratuita|completa` na URL força a escolha.
 
 ### Integração no mapa
 - **Mesma interface para 2D e 3D.** O `MapaComponent` fala com um `ControladorMapa`. O MapLibre e o Cesium implementam essa interface, então painéis, busca, pesquisa por tipo, "perto de mim", raio, rota e ficha funcionam nos dois sem mudança. A câmera passa de um modo para o outro.
@@ -35,6 +35,7 @@ O autor também entregou um recorte OSM da Geofabrik em GeoJSON (1,7 GB: vias, u
 - **Camadas vetoriais no 3D:** o Cesium não lê PMTiles/MVT. Um *imagery provider* próprio (`mapa3d/provedor-imagem.ts`) lê os mesmos `.pmtiles` do 2D, decodifica o MVT e desenha cada tile em canvas. Isso cobre o coroplético de municípios, as regiões/macros, os setores, a máscara fora de MG e as camadas OSM. O clique consulta as feições do tile (ponto em polígono) para abrir os mesmos popups do 2D.
 - **Prédios do Google na versão completa:** o tileset cobre o globo, então abaixo de ~6 km de altura o globo (com o coroplético) é escondido e entram os prédios fotorrealistas. Pontos, raio e rota se prendem ao chão e aos tiles 3D (`CLAMP_TO_GROUND` / `classificationType: BOTH`).
 - **Celular:** `requestRenderMode` (só redesenha quando algo muda), erro de tela maior em telas pequenas, MSAA desligado, sem sombras por padrão e cache de tiles menor. Prédios e Street View só carregam sob demanda.
+- **Desempenho do 3D (medido no perfil de CPU):** a leitura de profundidade (`scene.useDepthPicking`) fica desligada, exceto com os prédios do Google na tela. Ligada, o controle de câmera do Cesium fazia um `readPixels`, que espera a GPU, a cada quadro de zoom ou arrasto (cerca de 5 s de 33 s de interação no teste). O hover só usa `scene.pick` com pontos na tela e com a câmera parada. Os desenhos vetoriais vão em no máximo 4 camadas de imagem (abaixo, máscara, coroplético, acima), não em 8: cada camada é mais uma textura misturada em todo pixel e mais variantes de shader.
 - **Modo guardado:** o modo (2D/3D), as camadas OSM e as opções do 3D ficam no aparelho (`localStorage`). `?modo=2d|3d` na URL força o modo.
 - **Bundle inicial:** o orçamento de 500 kB já era estourado antes do 3D (504,8 kB). O 3D acrescenta ~20 kB (524,6 kB), porque os controles, o painel do Street View e a escolha de versão ficam em `@defer`.
 
