@@ -396,6 +396,81 @@ describe('acessos', () => {
   });
 });
 
+describe('sentimentos (ADR 0012)', () => {
+  it('posts: últimos 7 dias, mais recentes primeiro, com nomes de município e unidade', async () => {
+    const r = await http().get('/api/sentimentos/posts').expect(200);
+    expect(r.headers['cache-control']).toBe('public, max-age=600, s-maxage=3600');
+    expect(r.body.total).toBe(3);
+    expect(r.body.posts.map((p: any) => p.url)).toEqual(['https://bsky.app/p1', 'https://m/2', 'https://youtu.be/v3']);
+    expect(r.body.posts[0]).toMatchObject({
+      rede: 'bluesky',
+      autor: '@ana',
+      classe: 'positivo',
+      tipoPosicao: 'unidade',
+      cdMunicipio: '3100001',
+      nomeMunicipio: 'Alfa',
+      cnes: '1000001',
+      nomeUnidade: 'UBS Centro Saúde',
+      termos: ['vacina'],
+      emocoes: { alegria: 1, agrado: 1 },
+      lon: -43.95,
+      lat: -19.95,
+    });
+    expect(r.body.posts[0].criadoEm).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(r.body.posts[0].polaridade).toBeCloseTo(0.7);
+  });
+
+  it('posts: filtra por município, raio, termos (sem acento) e redes', async () => {
+    const urls = async (q: string) => (await http().get(`/api/sentimentos/posts?${q}`).expect(200)).body.posts.map((p: any) => p.url);
+    expect(await urls('e=3100002')).toEqual(['https://youtu.be/v3']);
+    expect(await urls('lat=-19.95&lon=-43.95&raio=2')).toEqual(['https://bsky.app/p1', 'https://m/2']);
+    expect(await urls('termos=saude')).toEqual(['https://bsky.app/p1']);
+    expect(await urls('termos=exames,descaso')).toEqual(['https://m/2', 'https://youtu.be/v3']);
+    expect(await urls('termos=exam')).toEqual([]);
+    expect(await urls('redes=youtube,mastodon&dias=2')).toEqual(['https://m/2']);
+  });
+
+  it('serie: um ponto por dia da janela, com tipo de posição e classe', async () => {
+    const r = await http().get('/api/sentimentos/serie?dias=7').expect(200);
+    expect(r.body).toHaveLength(7);
+    const soma = (k: string) => r.body.reduce((s: number, d: any) => s + d[k], 0);
+    expect(soma('total')).toBe(3);
+    expect([soma('exata'), soma('unidade'), soma('municipio')]).toEqual([1, 1, 1]);
+    expect([soma('positivo'), soma('neutro'), soma('negativo')]).toEqual([1, 1, 1]);
+  });
+
+  it('municipios: agregados dos últimos 30 dias com média e emoções', async () => {
+    const r = await http().get('/api/sentimentos/municipios').expect(200);
+    expect(r.body).toHaveLength(2);
+    const [alfa, beta] = r.body;
+    expect(alfa).toMatchObject({ cd: '3100001', n: 6, positivo: 3, neutro: 1, negativo: 2 });
+    expect(alfa.media).toBeCloseTo(0.4 / 6);
+    expect(alfa.emocoes).toMatchObject({ alegria: 3, raiva: 2, medo: 0 });
+    expect(beta).toMatchObject({ cd: '3100002', n: 2, media: null });
+    const yt = await http().get('/api/sentimentos/municipios?redes=youtube').expect(200);
+    expect(yt.body.map((m: any) => m.cd)).toEqual(['3100002']);
+  });
+
+  it('coletas: última coleta ok por rede e se a mais recente deu certo', async () => {
+    const r = await http().get('/api/sentimentos/coletas').expect(200);
+    expect(r.body).toEqual([
+      { rede: 'bluesky', ultimaEm: '2026-01-01T09:00:00Z', ativa: false },
+      { rede: 'mastodon', ultimaEm: '2026-01-02T09:00:00Z', ativa: true },
+      { rede: 'youtube', ultimaEm: null, ativa: false },
+      { rede: 'reddit', ultimaEm: null, ativa: false },
+    ]);
+  });
+
+  it('valida os filtros', async () => {
+    await http().get('/api/sentimentos/posts?redes=twitter').expect(400);
+    await http().get('/api/sentimentos/posts?dias=8').expect(400);
+    await http().get('/api/sentimentos/posts?lat=-19.9&lon=-43.9&raio=3').expect(400);
+    await http().get('/api/sentimentos/posts?lat=-19.9').expect(400);
+    await http().get('/api/sentimentos/posts?e=310000').expect(400);
+    await http().get('/api/sentimentos/municipios?dias=0').expect(400);
+  });
+});
+
 describe('tiles, CORS e docs', () => {
   it('serve arquivo inteiro com Cache-Control e Accept-Ranges', async () => {
     const r = await http().get('/tiles/mg.pmtiles').expect(200);
