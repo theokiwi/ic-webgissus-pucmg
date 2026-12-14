@@ -28,6 +28,11 @@ import { RuaService } from '../rua/rua.service';
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       }
+      @if (versao.versao(); as v) {
+        <button type="button" class="ctl versao" (click)="versao.abrirEscolha()" title="Trocar a versão do mapa" aria-label="Versão {{ v }}: trocar">
+          {{ v === 'completa' ? 'Completa' : 'Gratuita' }}
+        </button>
+      }
     </div>
 
     @if (aberto()) {
@@ -118,6 +123,7 @@ import { RuaService } from '../rua/rua.service';
     .ctl:hover { background: #f2f2f2; }
     .ctl.ativo { background: #1565c0; color: #fff; }
     .ctl.modo { color: #1565c0; }
+    .ctl.versao { width: auto; height: 28px; padding: 0 8px; font-size: 0.6875rem; letter-spacing: 0.02em; color: #1565c0; }
     .menu {
       position: absolute; top: 0; right: 46px; width: min(300px, calc(100vw - 70px)); max-height: calc(100dvh - 150px); overflow: auto;
       background: var(--superficie); color: var(--texto); border-radius: 12px; padding: 0.5rem 0.75rem 0.75rem; box-shadow: 0 4px 20px rgba(0,0,0,.35);

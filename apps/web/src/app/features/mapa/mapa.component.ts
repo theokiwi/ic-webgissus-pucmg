@@ -165,7 +165,9 @@ export class MapaComponent {
   protected readonly aviso = signal<string | null>(null);
   /** Só depois da hidratação (o SSR não sabe a versão escolhida no aparelho). */
   private readonly renderizado = signal(false);
-  protected readonly mostrarEscolhaVersao = computed(() => this.renderizado() && this.versao.versao() === null);
+  protected readonly mostrarEscolhaVersao = computed(
+    () => this.renderizado() && (this.versao.versao() === null || this.versao.escolhendo()),
+  );
   private modoAtivo: ModoMapa | null = null;
   private geracao = 0;
   private temporizadorAviso?: ReturnType<typeof setTimeout>;
