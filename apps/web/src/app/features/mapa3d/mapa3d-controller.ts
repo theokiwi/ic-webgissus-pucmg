@@ -351,6 +351,7 @@ export class Mapa3dController implements ControladorMapa {
           );
           if (this.destruido) return;
           this.viewer.scene.primitives.add(this.google);
+          this.google.allTilesLoaded.addEventListener(() => this.alternarGlobo());
         } catch {
           this.googleFalhou = true;
           this.eventos.aviso('Prédios fotorrealistas do Google indisponíveis (ative-os na conta do Cesium ion). Mostrando OSM Buildings.');
@@ -386,8 +387,12 @@ export class Mapa3dController implements ControladorMapa {
     const perto = this.viewer.camera.positionCartographic.height < ALTURA_GOOGLE;
     const google = usarGoogle && perto;
     if (this.google) this.google.show = google;
-    if (this.viewer.scene.globe.show === google) {
-      this.viewer.scene.globe.show = !google;
+    // O globo só sai quando os tiles do Google já cobrem a vista (senão a tela fica preta enquanto
+    // carregam). Depois de sair, fica fora até a câmera subir, para não piscar a cada tile novo.
+    const globoFora = !this.viewer.scene.globe.show;
+    const esconderGlobo = google && (globoFora || Boolean(this.google?.tilesLoaded));
+    if (this.viewer.scene.globe.show === esconderGlobo) {
+      this.viewer.scene.globe.show = !esconderGlobo;
       this.render();
     }
   }

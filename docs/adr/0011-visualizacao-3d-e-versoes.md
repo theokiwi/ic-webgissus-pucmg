@@ -57,6 +57,11 @@ As regras de filtro e classe ficam em `pipelines/etl/osm.py`, com testes. Água 
 - **Cota:** 1.000 sessões/mês dos prédios do Google no plano Community do ion.
 - **Análises de acesso e rotas com as camadas OSM:** o roteamento continua no Valhalla (ADR 0005), que lê o mesmo OSM. As análises ainda precisam ser definidas pelo autor.
 
+## Situação em 2026-12-14
+- **Cesium ion:** token `webgissus-mg` (escopos `assets:read` e `assets:limited-list`), aceito só em `https://webgissus-mg.vercel.app`, `http://localhost:4200` e `http://localhost:4000`. Os prédios do Google já vêm liberados na conta.
+- **Mapillary:** app `webgissus-mg`, só leitura.
+- **Google Maps (Street View dentro do site): adiado por decisão do autor.** A conta de faturamento do Google Cloud pediu um pré-pagamento único de R$ 170 (vira crédito e é devolvido ao fechar a conta). Custo estimado depois disso: o Street View dinâmico tem 5.000 aberturas grátis por mês e custa US$ 14 por mil acima disso, então o uso interno tende a R$ 0/mês. Enquanto isso, a versão completa usa o Mapillary no painel e o link para o Street View do Google Maps. Para ligar, basta pôr `GOOGLE_MAPS_API_KEY` no `.env.vercel` e republicar.
+
 ## Consequências
 - O deploy ganha `/cesium` (~14 MB de estáticos em 343 arquivos, só baixados no 3D) e três PMTiles OSM.
 - Sem os tokens, o 3D funciona com relevo e imagens abertas, mas sem prédios. O Street View fica só no link externo.
