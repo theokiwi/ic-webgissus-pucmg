@@ -121,7 +121,7 @@ Um schema próprio, `sentimentos`, no mesmo Postgres:
 
 **P2. Regras de vínculo:**
 - **Ordem de precedência:** `exata` > `unidade` > `municipio`.
-- **Nome da unidade:** casa o nome fantasia do CNES normalizado (sem acento, sem prefixos como "UNIDADE BASICA DE SAUDE"). Nomes genéricos que se repetem entre municípios (ex.: "UBS Centro", "Hospital Municipal") só valem se o post também citar o município da unidade.
+- **Nome da unidade:** ~~casa o nome fantasia do CNES normalizado (sem acento, sem prefixos como "UNIDADE BASICA DE SAUDE")~~ **substituído pela revisão "tipo + nome" (ver abaixo).** Nomes genéricos que se repetem entre municípios (ex.: "UBS Centro", "Hospital Municipal") só valem se o post também citar o município da unidade.
 - **Município:** o nome aparece como palavra inteira. Nomes ambíguos só valem com "MG", "Minas" ou o nome de uma unidade junto. São ambíguos os nomes que são palavras comuns (ex.: Campanha, Esperança, Dores) ou que se repetem em outra UF (ex.: Santa Luzia, Bonito). A lista sai do IBGE e é revisada à mão.
 - **Post que cita termo de serviço sem município nem unidade:** não é gravado.
 
@@ -130,7 +130,8 @@ Um schema próprio, `sentimentos`, no mesmo Postgres:
 **P4. Coroplético:** sentimento médio dos últimos 30 dias, a partir dos agregados. O município só recebe cor com **pelo menos 5 posts** no período. Com menos, fica cinza ("poucos posts").
 
 **P5. Léxico de emoções:**
-- **Preferida:** SenticNet, que já é construído sobre os eixos do Hourglass. Falta confirmar se há versão em português e se a licença permite uso acadêmico com exibição pública.
+- **Escolhido pelo autor (revisão abaixo): NRC EmoLex.**
+- ~~Preferida~~: SenticNet, que já é construído sobre os eixos do Hourglass. Falta confirmar se há versão em português e se a licença permite uso acadêmico com exibição pública.
 - **Alternativa:** NRC EmoLex, que tem versão em português e é gratuito para pesquisa, com as 8 emoções de Plutchik mapeadas para os 4 eixos:
 
   | Eixo | Positivo (Plutchik) | Negativo (Plutchik) |
@@ -141,6 +142,27 @@ Um schema próprio, `sentimentos`, no mesmo Postgres:
   | sensibilidade | entusiasmo ← anticipation | medo ← fear |
 
   Nesse mapeamento, surprise fica de fora.
+
+## Revisão de 2026-12-14 (depois da primeira coleta simulada)
+A simulação com posts reais mostrou que a P2, como aprovada, ligava **100% dos posts** a unidades erradas. Sem o prefixo, 942 nomes do CNES ficam com uma palavra só e casam sozinhos ("PSF PARA" → "para", "UBS BRASIL" → "brasil", "PSF 19" → "19"). Outros 106 ficam iguais a nomes de municípios. O autor decidiu:
+
+| Ponto | Decisão do autor |
+|---|---|
+| Nome da unidade | **Tipo + nome.** O post precisa citar um tipo junto do nome. Para nomes de atenção básica, qualquer tipo equivalente vale (UBS, PSF, ESF, USF, posto de saúde, centro de saúde, unidade básica, saúde da família…), com "do/da/de/dos/das" opcional no meio. Nomes que já começam por outro tipo (UPA X, Hospital X, Santa Casa X) casam inteiros. Nomes sem tipo ("DIAGNOSTICO") precisam de um tipo antes |
+| Comentários do YouTube | Sem vínculo próprio, **herdam o vínculo do vídeo** (unidade ou município) |
+| Plural dos termos (P1) | Casa e conta como o termo no singular. A lista é explícita, em `termos.py` (`PLURAIS`) |
+| Apelidos de cidades | BH, JF, Moc e Udi contam como Belo Horizonte, Juiz de Fora, Montes Claros e Uberlândia, como nomes não ambíguos |
+| Negação | Corrigida. O LeIA traz "nao" e "dificilmente" no léxico de valência, e o VADER só inverte a palavra seguinte quando o negador **não** está no léxico, então "Não gostei" saía positivo. Os negadores saem do léxico de valência |
+| Léxico de saúde | Palavras de reclamação e de elogio que faltam no LeIA (descaso, lotado, sucateado, humanizado, femininos ausentes…) com notas propostas pelo agente, em `lexico_saude.tsv`, **para revisão do autor** |
+| Emoções (P5) | **NRC EmoLex** com o mapeamento da P5. O repositório é público e a licença do NRC não permite redistribuir, então o arquivo não é versionado: fica em `data/raw/lexicos/` e, no GitHub Actions, é baixado a cada execução (variável `NRC_EMOLEX_URL`). Sem o arquivo, as emoções ficam nulas |
+
+Decisões técnicas da mesma revisão:
+- **Filtro de idioma.** O YouTube devolve vídeos em espanhol para "SUS MG" ("sus" = "seus"). Vídeos com idioma declarado diferente de português, e textos reconhecidos como espanhol ou inglês por palavras-marca, ficam de fora (`outro_idioma` no log da coleta).
+- **Nome que não identifica.** Um nome que, sem o tipo, só tem palavras gramaticais ("PSF PARA", "UBS II") não casa: "unidade de saúde para avaliação" não é o PSF Pará.
+- **Unidade com nome de município.** Quando o nome sem o tipo é igual ao de um município de MG, o nome não aceita preposição: "UBS Contagem" é a unidade, "posto de saúde de Contagem" é o município.
+- **Mastodon.** A busca de texto usa uma conta no **mastodon.social**, que é a instância com maior visão da federação e tem cadastro aberto. As instâncias brasileiras têm de 90 a 350 usuários ativos por mês. As hashtags são lidas sem conta no mastodon.social, no mastodon.com.br e no bolha.us. Instância fora do ar é pulada, e isso fica registrado na coleta.
+
+Limitação conhecida: nome de unidade único em MG mas comum no país ("Santa Casa de Caridade") casa mesmo quando o post fala de outro estado.
 
 ## Custo das grandes redes (consulta de dez/2026, para decisão futura)
 
@@ -161,7 +183,8 @@ Raspadores comerciais (Apify e afins) cobram por registro e, em geral, violam os
   - fontes de terceiros relatam o fim dos pedidos públicos em out/2026 e o desligamento de apps não registrados a partir de jan/2027.
 
   O coletor fica pronto, mas só roda se a aprovação sair. Se não sair, o Reddit sai das fontes.
-- **Bluesky e Mastodon:** a busca exige conta (Bluesky) e token por instância (Mastodon). O autor precisa criar a conta de serviço e escolher as instâncias.
+- **Bluesky e Mastodon:** contas criadas pelo autor em 2026-12-14 (Bluesky `@webgissus.bsky.social`; Mastodon no mastodon.social, app só com `read:search` e `read:statuses`). As credenciais ficam no `.env` e nos segredos do GitHub, nunca no repositório.
+- **YouTube:** projeto `webgis-sus-mg-sentimentos` no Google Cloud, com a chave restrita à YouTube Data API v3.
 - **Ironia e sarcasmo** enganam o léxico (limitação conhecida, avisada na interface).
 - **LGPD:** são posts públicos, retidos por 7 dias, com finalidade de pesquisa. O aviso de privacidade da página precisa dizer isso. Post apagado pelo autor pode continuar visível por até 7 dias.
 
