@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import { ADMIN_URL, TEST_DATABASE_URL, TEST_DB } from './banco.js';
 
-/** Recria webgissus_test, aplica o esquema do ETL e o seed sintético. */
+/** Recria webgissus_test, aplica os esquemas (ETL, acessos, sentimentos) e os seeds sintéticos. */
 export default async function setup() {
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -19,10 +19,14 @@ export default async function setup() {
   try {
     const schema = await readFile(resolve(import.meta.dirname, '../../../infra/db/001_schema.sql'), 'utf8');
     const acessos = await readFile(resolve(import.meta.dirname, '../../../infra/db/002_acessos.sql'), 'utf8');
+    const sentimentos = await readFile(resolve(import.meta.dirname, '../../../infra/db/003_sentimentos.sql'), 'utf8');
     const seed = await readFile(resolve(import.meta.dirname, 'fixtures/seed.sql'), 'utf8');
+    const seedSentimentos = await readFile(resolve(import.meta.dirname, 'fixtures/sentimentos.sql'), 'utf8');
     await cliente.query(schema);
     await cliente.query(acessos);
+    await cliente.query(sentimentos);
     await cliente.query(seed);
+    await cliente.query(seedSentimentos);
   } finally {
     await cliente.end();
   }

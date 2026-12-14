@@ -17,6 +17,7 @@ export type RotaSeo =
   | { tipo: 'macro' | 'regiao' | 'municipio'; cd: string }
   | { tipo: 'estabelecimento'; cnes: string }
   | { tipo: 'sobre' }
+  | { tipo: 'sentimentos' }
   | { tipo: 'privacidade' }
   | { tipo: 'perto' };
 
@@ -26,7 +27,7 @@ export function rotaSeo(caminho: string): RotaSeo {
     if (tipo === 'macro' || tipo === 'regiao' || tipo === 'municipio') return { tipo, cd: id };
     if (tipo === 'estabelecimento') return { tipo, cnes: id };
   }
-  if (!id && (tipo === 'sobre' || tipo === 'privacidade' || tipo === 'perto')) return { tipo };
+  if (!id && (tipo === 'sentimentos' || tipo === 'sobre' || tipo === 'privacidade' || tipo === 'perto')) return { tipo };
   return { tipo: 'mg' };
 }
 
@@ -54,7 +55,12 @@ export const METAS_MG: Metas = {
   tipo: 'website',
 };
 
-export const METAS_ESTATICAS: Record<'sobre' | 'privacidade' | 'perto', Metas> = {
+export const METAS_ESTATICAS: Record<'sentimentos' | 'sobre' | 'privacidade' | 'perto', Metas> = {
+  sentimentos: {
+    titulo: sufixo('Mapa de sentimentos'),
+    descricao: 'Explore publicações públicas sobre a saúde em Minas Gerais por município, rede social e período. A classificação de sentimentos é automática.',
+    tipo: 'website',
+  },
   sobre: {
     titulo: sufixo('Sobre o projeto'),
     descricao:

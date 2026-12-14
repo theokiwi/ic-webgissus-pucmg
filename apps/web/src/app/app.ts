@@ -4,7 +4,8 @@ import { AcessosService } from './core/acessos.service';
 import { SeoService } from './core/seo.service';
 import { MapaComponent } from './features/mapa/mapa.component';
 
-const PAGINAS_ESTATICAS = ['/sobre', '/privacidade'];
+/** Rotas com tela própria (sem o mapa principal). */
+const PAGINAS_ESTATICAS = ['/sobre', '/privacidade', '/sentimentos'];
 const ehEstatica = (url: string) => PAGINAS_ESTATICAS.includes(url.split(/[?#]/)[0].replace(/\/+$/, ''));
 
 @Component({

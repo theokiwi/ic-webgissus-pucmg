@@ -9,6 +9,7 @@ import { MetaModule } from './meta/meta.module.js';
 import { MunicipiosModule } from './municipios/municipios.module.js';
 import { RegioesModule } from './regioes/regioes.module.js';
 import { RotaModule } from './rota/rota.module.js';
+import { SentimentosModule } from './sentimentos/sentimentos.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RotaModule } from './rota/rota.module.js';
     RotaModule,
     LugaresModule,
     AcessosModule,
+    SentimentosModule,
   ],
   controllers: [HealthController],
 })

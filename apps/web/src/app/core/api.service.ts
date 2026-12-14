@@ -1,5 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import {
+  escreverFiltro,
+  type ColetaSentimentoDTO,
+  type FiltroSentimentos,
+  type FonteSentimento,
+  type PostsSentimentoDTO,
+  type SentimentoMunicipioDTO,
+  type SerieSentimentoDTO,
+} from '@webgissus/domain';
 import type {
   BuscaItemDTO,
   EstabelecimentoDTO,
@@ -93,4 +102,26 @@ export class ApiService {
     const params = new HttpParams().set('de', `${de.lat},${de.lon}`).set('para', `${para.lat},${para.lon}`).set('modo', modo);
     return this.http.get<RotaDTO>(`${this.base}/rota`, { params });
   }
+
+  /** Mapa de sentimentos (ADR 0012): os mesmos parâmetros da URL da página. */
+  sentimentosPosts(f: FiltroSentimentos): Observable<PostsSentimentoDTO> {
+    return this.http.get<PostsSentimentoDTO>(`${this.base}/sentimentos/posts`, { params: paramsSentimentos(f) });
+  }
+
+  sentimentosSerie(f: FiltroSentimentos): Observable<SerieSentimentoDTO[]> {
+    return this.http.get<SerieSentimentoDTO[]>(`${this.base}/sentimentos/serie`, { params: paramsSentimentos(f) });
+  }
+
+  sentimentosMunicipios(redes: readonly FonteSentimento[]): Observable<SentimentoMunicipioDTO[]> {
+    const params = new HttpParams().set('redes', redes.join(','));
+    return this.http.get<SentimentoMunicipioDTO[]>(`${this.base}/sentimentos/municipios`, { params });
+  }
+
+  sentimentosColetas(): Observable<ColetaSentimentoDTO[]> {
+    return this.http.get<ColetaSentimentoDTO[]>(`${this.base}/sentimentos/coletas`);
+  }
+}
+
+function paramsSentimentos(f: FiltroSentimentos): HttpParams {
+  return new HttpParams({ fromString: escreverFiltro(f).toString() });
 }
