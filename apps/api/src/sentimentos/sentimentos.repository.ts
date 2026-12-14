@@ -58,7 +58,7 @@ const SCHEMA_INEXISTENTE = '3F000';
 /** WHERE comum a posts e série; parâmetros a partir de $1. */
 function filtroPosts(f: FiltroPosts): { where: string; params: unknown[] } {
   const params: unknown[] = [f.redes, f.dias];
-  const cond = [`p.rede = ANY($1::text[])`, `p.criado_em >= now() - make_interval(days => $2::int)`];
+  const cond = ['p.relevante', `p.rede = ANY($1::text[])`, `p.criado_em >= now() - make_interval(days => $2::int)`];
   if (f.municipio) {
     params.push(f.municipio);
     cond.push(`p.cd_municipio = $${params.length}`);
@@ -145,7 +145,7 @@ export class SentimentosRepository {
                 sum(a.n_neutro)::int AS neutro, sum(a.n_negativo)::int AS negativo,
                 sum(a.soma_polaridade)::float8 AS soma, jsonb_build_object(${emocoes}) AS emocoes
            FROM sentimentos.agregado_dia a
-          WHERE a.rede = ANY($1::text[]) AND a.dia > ${HOJE_BRASILIA} - $2::int
+          WHERE a.n > 0 AND a.rede = ANY($1::text[]) AND a.dia > ${HOJE_BRASILIA} - $2::int
           GROUP BY a.cd_municipio
           ORDER BY a.cd_municipio`,
         [redes, dias],

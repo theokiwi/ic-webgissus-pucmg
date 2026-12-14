@@ -67,10 +67,9 @@ const ATRASO_BUSCA_MS = 400;
 
     <div class="corpo">
       <main id="principal" tabindex="-1" class="painel">
-        <h1>O que se diz sobre a saúde pública</h1>
+        <h1>Atendimento na rede pública</h1>
         <p class="muted intro">
-          Posts públicos de redes sociais que citam serviços de saúde e um lugar de Minas Gerais, nos últimos
-          {{ retencao }} dias, classificados como positivos, neutros ou negativos.
+          Relatos sobre atendimento, espera, acesso e condições dos serviços de saúde em Minas Gerais nos últimos {{ retencao }} dias.
         </p>
 
         <section aria-labelledby="t-filtros" class="bloco">
@@ -161,6 +160,8 @@ const ATRASO_BUSCA_MS = 400;
             <p class="erro">{{ serie.erro() ?? posts.erro() }}</p>
           } @else if (serie.carregando() && !serie.dado()) {
             <p class="muted">Carregando…</p>
+          } @else if (serie.dado() && totais().total === 0) {
+            <p role="status">Nenhum relato sobre o atendimento com esses filtros. A falta de relatos não indica satisfação nem insatisfação.</p>
           } @else {
             <p class="total"><b>{{ numero(totais().total) }}</b> {{ totais().total === 1 ? 'post encontrado' : 'posts encontrados' }}</p>
             <ul class="classes">
@@ -192,7 +193,7 @@ const ATRASO_BUSCA_MS = 400;
             <p class="muted pequeno">Mostrando os {{ posts.dado()!.posts.length }} mais recentes de {{ numero(posts.dado()!.total) }}.</p>
           }
           @if (posts.dado()?.posts?.length === 0) {
-            <p class="muted">Nenhum post com esses filtros. Tente outro lugar, mais dias ou menos palavras.</p>
+            <p class="muted">A coleta é diária. Novos relatos podem aparecer na próxima atualização.</p>
           }
           <ul class="posts">
             @for (p of listaVisivel(); track p.url) {
@@ -223,6 +224,10 @@ const ATRASO_BUSCA_MS = 400;
 
         <section aria-labelledby="t-sobre" class="bloco nota">
           <h2 id="t-sobre">Como ler este mapa</h2>
+          <p>
+            O filtro procura frases sobre o serviço. Uma notícia que apenas menciona o resgate pelo SAMU, por exemplo,
+            fica de fora. A análise usa os trechos selecionados e a lista mostra a publicação original.
+          </p>
           <p>
             A classificação é automática, feita por dicionários de palavras (VADER e LeIA para o sentimento, NRC EmoLex
             para as emoções). Ela <b>erra com ironia, sarcasmo, gírias e erros de digitação</b>: use como termômetro do

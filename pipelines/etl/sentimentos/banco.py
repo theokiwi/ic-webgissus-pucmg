@@ -111,4 +111,4 @@ def registrar_coleta(con: psycopg.Connection, rede: str, iniciada_em: datetime, 
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (rede, iniciada_em, desde, ok, contagem.get("lidos", 0), contagem.get("novos", 0),
                  contagem.get("sem_vinculo", 0), contagem.get("fora_janela", 0), contagem.get("outro_idioma", 0),
-                 Jsonb(detalhes)))
+                 Jsonb({**detalhes, "sem_relevancia": contagem.get("sem_relevancia", 0)})))

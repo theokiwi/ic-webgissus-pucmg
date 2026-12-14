@@ -26,3 +26,11 @@ INSERT INTO sentimentos.coleta (rede, iniciada_em, desde, ok, lidos, novos) VALU
   ('bluesky',  '2026-01-01T09:00:00Z', '2025-12-25T09:00:00Z', true,  10, 1),
   ('bluesky',  '2026-01-02T09:00:00Z', '2026-01-01T08:00:00Z', false, 0, 0),
   ('mastodon', '2026-01-02T09:00:00Z', '2026-01-01T08:00:00Z', true,  5, 1);
+
+-- A revisão exclui menções incidentais da lista e da série antes do expurgo.
+INSERT INTO sentimentos.post
+  (rede, id_externo, url, texto, criado_em, termos, categorias, polaridade, classe,
+   tipo_posicao, cd_municipio, geom, relevante) VALUES
+  ('mastodon', 'incidental', 'https://m/5', 'Acidentado socorrido pelo SAMU em Alfa',
+   now(), '{SAMU}', '{urgencia}', -0.6, 'negativo', 'municipio', '3100001',
+   ST_SetSRID(ST_MakePoint(-43.96, -19.96), 4326), false);
