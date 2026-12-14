@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from etl.sentimentos.modelos import Post
+from etl.sentimentos.relevancia import trecho_relevante
 from etl.sentimentos.sentimento import classe, emocoes, polaridade, polos_presentes
 from etl.sentimentos.termos import encontrar_termos
 from etl.sentimentos.texto import idioma_provavel, tokens
@@ -36,7 +37,7 @@ def municipios_ambiguos(arq: Path = AMBIGUOS_CSV) -> set[str]:
 
 
 def processar(post: Post, gaz: Gazetteer, agora: datetime) -> Registro | str:
-    """Registro, ou o motivo do descarte: 'fora_janela', 'outro_idioma' ou 'sem_vinculo'.
+    """Registro, ou o motivo do descarte: 'fora_janela', 'outro_idioma', 'sem_vinculo' ou 'sem_relevancia'.
 
     Só entra post criado dentro da janela de retenção. Assim um post já expurgado e visto de novo
     não é somado duas vezes nos agregados. Texto reconhecido como espanhol ou inglês fica de fora
@@ -55,8 +56,11 @@ def processar(post: Post, gaz: Gazetteer, agora: datetime) -> Registro | str:
         achados = achados or encontrar_termos(ctx)
     if v is None:
         return "sem_vinculo"
-    pol = polaridade(post.texto)
-    emo = emocoes(post.texto)
+    trecho = trecho_relevante(post.texto, contexto_saude=bool(v.cnes or (post.contexto and achados)))
+    if not trecho:
+        return "sem_relevancia"
+    pol = polaridade(trecho)
+    emo = emocoes(trecho)
     return Registro(
         post=post,
         termos=[t for t, _ in achados],

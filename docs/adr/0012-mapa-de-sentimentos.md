@@ -195,3 +195,15 @@ Raspadores comerciais (Apify e afins) cobram por registro e, em geral, violam os
 - Primeiro dado do projeto que é escrito em produção por um job agendado, e não pelo ETL local + `banco:publicar`.
 - Novos segredos: credenciais das redes nas variáveis do GitHub Actions, e `DATABASE_URL` do Neon lá também.
 - O Neon Free (0,5 GB) comporta 7 dias de posts e agregados diários com folga. A estimativa é de alguns milhares de posts por dia.
+
+## Revisão de 14/12/2026 — relevância para o atendimento
+
+Após o vínculo geográfico, o ETL procura indícios de acesso, espera, recursos, infraestrutura ou avaliação
+do serviço na frase que menciona a saúde ou em frase vizinha. A unidade identificada ou o vídeo podem
+fornecer o contexto de saúde, mas a evidência precisa estar no comentário. Uma simples menção ao resgate
+pelo SAMU fica fora. Polaridade e emoções usam os trechos selecionados. A lista mantém o texto original.
+
+São regras lexicais auditáveis em `relevancia.py`. Podem perder relatos implícitos e confundir assuntos na
+mesma frase. Os resultados não medem satisfação da população. A coleta registra `sem_relevancia` em
+`coleta.detalhes`. A revisão dos registros anteriores oculta menções incidentais e desconta suas contribuições
+dos agregados uma única vez. O expurgo segue em sete dias. Dados já anonimizados não podem ser revistos.

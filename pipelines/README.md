@@ -34,6 +34,8 @@ Roda no GitHub Actions (`.github/workflows/coleta-sentimentos.yml`) e grava dire
 
 ```
 set -a; . ./.env; set +a                                              # credenciais (ver .env.example)
+pipelines/run.sh etl/sentimentos/revisar.py                          # simula revisão dos posts existentes
+pipelines/run.sh etl/sentimentos/revisar.py --aplicar                # aplica o schema e ajusta os agregados
 pipelines/run.sh etl/sentimentos/coletar.py --simular                 # coleta e mostra, sem gravar
 pipelines/run.sh etl/sentimentos/coletar.py --redes youtube,mastodon  # grava no DATABASE_URL
 ```
@@ -41,6 +43,7 @@ pipelines/run.sh etl/sentimentos/coletar.py --redes youtube,mastodon  # grava no
 | Arquivo | Conteúdo |
 |---|---|
 | `termos.py` | termos de serviço (P1) e plurais |
+| `relevancia.py` | seleção de trechos sobre atendimento antes da classificação |
 | `vinculo.py` | regras de vínculo exata/unidade/município (P2 + revisão "tipo + nome") |
 | `municipios_ambiguos.csv` | municípios cujo nome só vale com "MG"/"Minas" (IBGE + revisão manual) |
 | `sentimento.py`, `lexico_saude.tsv` | polaridade LeIA com negação corrigida e léxico de saúde |

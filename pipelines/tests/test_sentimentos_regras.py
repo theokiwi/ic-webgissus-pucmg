@@ -256,3 +256,39 @@ def test_palavras_do_assunto_nao_contam_como_emocao():
     assert "de" not in palavras_do_assunto()
     e = escores(tokens("Fiquei com medo no hospital"), lex, palavras_do_assunto())
     assert e["sensibilidade"] == -1.0 and e["temperamento"] == 0.0
+
+
+@pytest.mark.parametrize("texto", [
+    "Homem atingido por raio em Betim. A vítima foi socorrida pelo SAMU.",
+    "Acidente horrível em Betim mobiliza o SAMU",
+    "Acidentado foi encaminhado ao hospital de Betim",
+    "Vítima recebeu atendimento do SAMU em Betim",
+    "O SAMU de Betim socorreu as vítimas. O jogo foi ótimo.",
+])
+def test_mencao_incidental(texto):
+    assert processar(_post(texto), _gaz(), AGORA) == "sem_relevancia"
+
+
+@pytest.mark.parametrize("texto", [
+    "SAMU de Betim demorou duas horas para chegar",
+    "Excelente atendimento na UPA de Betim",
+    "Hospital de Betim está sem medicamentos",
+    "Faltam médicos na UBS de Betim",
+    "Hospital de Betim sem rampas",
+    "UBS fechada em Betim",
+    "O SAMU foi muito rápido em Betim",
+    "Fui mal atendida na UPA de Betim",
+])
+def test_relato_sobre_o_servico(texto):
+    assert not isinstance(processar(_post(texto), _gaz(), AGORA), str)
+
+
+def test_acidente_nao_define_polaridade_do_atendimento():
+    relato = "Excelente atendimento do SAMU em Betim"
+    r = processar(_post("Acidente terrível com mortes. " + relato), _gaz(), AGORA)
+    assert r.polaridade == polaridade(relato)
+
+
+def test_comentario_nao_herda_avaliacao_do_video():
+    p = Post("youtube", "comentario:2", "u", "Maria", "Que absurdo", AGORA, contexto="UPA de Betim lotada")
+    assert processar(p, _gaz(), AGORA) == "sem_relevancia"

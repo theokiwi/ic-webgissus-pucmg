@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS sentimentos.post (
   geom          geometry(Point, 4326) NOT NULL,
   PRIMARY KEY (rede, id_externo)
 );
+-- Registros anteriores ao filtro ficam ocultos até o expurgo normal.
+ALTER TABLE sentimentos.post ADD COLUMN IF NOT EXISTS relevante boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS post_criado_em_idx ON sentimentos.post (criado_em);
 CREATE INDEX IF NOT EXISTS post_municipio_idx ON sentimentos.post (cd_municipio);
 CREATE INDEX IF NOT EXISTS post_geom_idx ON sentimentos.post USING gist (geom);
