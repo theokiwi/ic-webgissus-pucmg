@@ -1,0 +1,234 @@
+cd,nome,motivo
+3100302,Abre Campo,palavra_comum
+3100609,Água Boa,outra_uf:MT
+3101409,Albertina,nome_de_pessoa
+3102100,Alto Rio Doce,palavra_comum
+3102902,Antônio Carlos,outra_uf:SC
+3103009,Antônio Dias,nome_de_pessoa
+3103801,Arapuá,outra_uf:PR
+3103900,Araújos,palavra_comum
+3104205,Arcos,palavra_comum
+3104304,Areado,palavra_comum
+3104809,Augusto de Lima,nome_de_pessoa
+3105202,Bandeira,palavra_comum
+3105707,Barra Longa,palavra_comum
+3105905,Barroso,nome_de_pessoa
+3106408,Belo Vale,palavra_comum
+3106804,Bias Fortes,nome_de_pessoa
+3107109,Boa Esperança,outra_uf:ES/PR
+3107901,Bom Repouso,palavra_comum
+3108008,Bom Sucesso,outra_uf:PB/PR
+3108107,Bonfim,outra_uf:RR
+3109253,Bugre,palavra_comum
+3109303,Buritis,outra_uf:RO
+3109501,Cabo Verde,palavra_comum
+3109808,Cachoeira Dourada,outra_uf:GO
+3110301,Caldas,palavra_comum
+3110400,Camacho,nome_de_pessoa
+3110905,Campanha,palavra_comum
+3111002,Campestre,outra_uf:AL
+3111150,Campo Azul,palavra_comum
+3111507,Campos Altos,palavra_comum
+3111606,Campos Gerais,palavra_comum
+3111705,Canaã,palavra_comum
+3111804,Canápolis,outra_uf:BA
+3112000,Candeias,outra_uf:BA
+3112059,Cantagalo,outra_uf:PR/RJ
+3112307,Capelinha,palavra_comum
+3112505,Capim Branco,palavra_comum
+3113701,Carlos Chagas,nome_de_pessoa
+3114600,Carrancas,palavra_comum
+3114808,Carvalhos,palavra_comum
+3114907,Casa Grande,palavra_comum
+3115904,Chácara,palavra_comum
+3116001,Chalé,palavra_comum
+3116605,Cláudio,nome_de_pessoa
+3116704,Coimbra,outro_lugar
+3116803,Coluna,palavra_comum
+3117009,Comercinho,palavra_comum
+3117876,Confins,palavra_comum
+3118205,Conquista,palavra_comum
+3118502,Consolação,palavra_comum
+3118601,Contagem,palavra_comum
+3118700,Coqueiral,palavra_comum
+3119955,Córrego Fundo,palavra_comum
+3120003,Córrego Novo,palavra_comum
+3120201,Cristais,palavra_comum
+3120508,Cristina,nome_de_pessoa
+3121001,Datas,palavra_comum
+3121100,Delfim Moreira,nome_de_pessoa
+3121258,Delta,palavra_comum
+3121308,Descoberto,palavra_comum
+3121803,Dionísio,nome_de_pessoa
+3122009,Divino,palavra_comum
+3122355,Divisa Alegre,palavra_comum
+3122405,Divisa Nova,palavra_comum
+3122470,Dom Bosco,nome_de_pessoa
+3122603,Dom Joaquim,nome_de_pessoa
+3123858,Entre Folhas,palavra_comum
+3124203,Espera Feliz,palavra_comum
+3124500,Estiva,palavra_comum
+3124609,Estrela Dalva,palavra_comum
+3125101,Extrema,palavra_comum
+3125200,Fama,palavra_comum
+3125903,Ferros,palavra_comum
+3126000,Florestal,palavra_comum
+3126109,Formiga,palavra_comum
+3126208,Formoso,outra_uf:GO
+3126703,Francisco Sá,nome_de_pessoa
+3127008,Fronteira,palavra_comum
+3127073,Fruta de Leite,palavra_comum
+3127339,Gameleiras,palavra_comum
+3127370,Goiabeira,palavra_comum
+3127388,Goianá,outra_uf:PE
+3127404,Gonçalves,nome_de_pessoa
+3127503,Gonzaga,nome_de_pessoa
+3128204,Guaraciaba,outra_uf:SC
+3128402,Guarani,palavra_comum
+3129202,Heliodora,nome_de_pessoa
+3130606,Inconfidentes,palavra_comum
+3130705,Indianópolis,outra_uf:PR
+3131000,Inhaúma,outro_lugar
+3131208,Ipanema,outro_lugar
+3133600,Itapeva,outra_uf:SP
+3134707,Jacinto,nome_de_pessoa
+3134905,Jacutinga,outra_uf:RS
+3136306,João Pinheiro,nome_de_pessoa
+3136553,José Raydan,nome_de_pessoa
+3136801,Juramento,palavra_comum
+3137007,Ladainha,palavra_comum
+3137403,Lagoa Dourada,palavra_comum
+3137502,Lagoa Formosa,palavra_comum
+3137536,Lagoa Grande,outra_uf:PE
+3137601,Lagoa Santa,outra_uf:GO
+3137700,Lajinha,palavra_comum
+3137809,Lambari,palavra_comum
+3138005,Laranjal,outra_uf:PR
+3138302,Leandro Ferreira,nome_de_pessoa
+3138401,Leopoldina,outro_lugar
+3138500,Liberdade,palavra_comum
+3138658,Lontra,palavra_comum
+3138708,Luminárias,palavra_comum
+3138807,Luz,palavra_comum
+3139003,Machado,palavra_comum
+3139250,Mamonas,palavra_comum
+3139300,Manga,palavra_comum
+3139706,Maravilhas,palavra_comum
+3140001,Mariana,nome_de_pessoa
+3140159,Mário Campos,nome_de_pessoa
+3140530,Martins Soares,nome_de_pessoa
+3140555,Mata Verde,palavra_comum
+3140803,Matias Barbosa,nome_de_pessoa
+3141009,Mato Verde,palavra_comum
+3141207,Matutina,palavra_comum
+3141306,Medeiros,nome_de_pessoa
+3141405,Medina,nome_de_pessoa
+3141603,Mercês,palavra_comum
+3141702,Mesquita,outra_uf:RJ
+3142304,Moeda,palavra_comum
+3142403,Moema,outro_lugar
+3142908,Monte Azul,palavra_comum
+3143005,Monte Belo,palavra_comum
+3143450,Montezuma,nome_de_pessoa
+3143708,Morro do Pilar,palavra_comum
+3144003,Mutum,palavra_comum
+3144409,Natércia,nome_de_pessoa
+3144508,Nazareno,nome_de_pessoa
+3144706,Nova Era,palavra_comum
+3145000,Nova Ponte,palavra_comum
+3136603,Nova União,outra_uf:RO
+3145406,Olaria,palavra_comum
+3145455,Olhos-d'Água,palavra_comum
+3145604,Oliveira,nome_de_pessoa
+3145901,Ouro Branco,outra_uf:AL/RN
+3146404,Paineiras,palavra_comum
+3146602,Paiva,nome_de_pessoa
+3146701,Palma,palavra_comum
+3146909,Papagaios,palavra_comum
+3147600,Passa Quatro,palavra_comum
+3147709,Passa Tempo,palavra_comum
+3147808,Passa Vinte,palavra_comum
+3147907,Passos,palavra_comum
+3148301,Paula Cândido,nome_de_pessoa
+3148400,Paulistas,palavra_comum
+3148509,Pavão,palavra_comum
+3148707,Pedra Azul,palavra_comum
+3148756,Pedra Bonita,palavra_comum
+3149408,Pedro Teixeira,nome_de_pessoa
+3149606,Pequi,palavra_comum
+3149804,Perdizes,palavra_comum
+3149903,Perdões,palavra_comum
+3149952,Periquito,palavra_comum
+3150000,Pescador,palavra_comum
+3150505,Pimenta,palavra_comum
+3150539,Pingo-d'Água,palavra_comum
+3151206,Pirapora,outro_lugar
+3151602,Planura,palavra_comum
+3152105,Ponte Nova,palavra_comum
+3152131,Ponto Chique,palavra_comum
+3152600,Pouso Alto,palavra_comum
+3152709,Prados,palavra_comum
+3152808,Prata,outra_uf:PB
+3153004,Pratinha,palavra_comum
+3153103,Presidente Bernardes,outra_uf:SP
+3153202,Presidente Juscelino,outra_uf:MA
+3153301,Presidente Kubitschek,nome_de_pessoa
+3153707,Quartel Geral,palavra_comum
+3153905,Raposos,palavra_comum
+3154002,Raul Soares,nome_de_pessoa
+3154101,Recreio,palavra_comum
+3154150,Reduto,palavra_comum
+3154457,Riachinho,outra_uf:TO
+3154804,Rio Acima,palavra_comum
+3155009,Rio Doce,palavra_comum
+3155207,Rio Espera,palavra_comum
+3155306,Rio Manso,palavra_comum
+3155405,Rio Novo,palavra_comum
+3155504,Rio Paranaíba,palavra_comum
+3155702,Rio Piracicaba,palavra_comum
+3155900,Rio Preto,palavra_comum
+3156007,Rio Vermelho,palavra_comum
+3156304,Rodeiro,palavra_comum
+3156403,Romaria,palavra_comum
+3156601,Rubim,nome_de_pessoa
+3156908,Sacramento,palavra_comum
+3157005,Salinas,palavra_comum
+3157203,Santa Bárbara,outra_uf:BA
+3157708,Santa Juliana,nome_de_pessoa
+3157807,Santa Luzia,outra_uf:BA/MA/PB
+3157906,Santa Margarida,nome_de_pessoa
+3159803,Santa Vitória,nome_de_pessoa
+3160603,Santo Hipólito,nome_de_pessoa
+3160702,Santos Dumont,nome_de_pessoa
+3161106,São Francisco,outra_uf:PB/SE/SP
+3161205,São Francisco de Paula,outra_uf:RS
+3161502,São Geraldo,nome_de_pessoa
+3162708,São João do Paraíso,outra_uf:MA
+3163300,São José do Divino,outra_uf:PI
+3163706,São Lourenço,nome_de_pessoa
+3164209,São Romão,nome_de_pessoa
+3165008,São Tiago,nome_de_pessoa
+3165560,Sem-Peixe,palavra_comum
+3166105,Senhora do Porto,nome_de_pessoa
+3167004,Serranos,palavra_comum
+3167509,Simão Pereira,nome_de_pessoa
+3167905,Tabuleiro,palavra_comum
+3168101,Tapira,outra_uf:PR
+3168200,Tapiraí,outra_uf:SP
+3168507,Teixeiras,nome_de_pessoa
+3168804,Tiradentes,nome_de_pessoa
+3168903,Tiros,palavra_comum
+3169000,Tocantins,outro_lugar
+3169109,Toledo,outra_uf:PR
+3169208,Tombos,palavra_comum
+3169356,Três Marias,palavra_comum
+3169406,Três Pontas,palavra_comum
+3169703,Turmalina,outra_uf:SP
+3170602,Vargem Bonita,outra_uf:SC
+3171006,Vazante,palavra_comum
+3171071,Veredinha,palavra_comum
+3171303,Viçosa,outra_uf:AL/RN
+3171402,Vieiras,palavra_comum
+3171709,Virgínia,nome_de_pessoa
+3172103,Volta Grande,palavra_comum
+3172202,Wenceslau Braz,outra_uf:PR
