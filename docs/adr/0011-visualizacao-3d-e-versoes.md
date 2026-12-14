@@ -32,9 +32,11 @@ O autor também entregou um recorte OSM da Geofabrik em GeoJSON (1,7 GB: vias, u
 ### Integração no mapa
 - **Mesma interface para 2D e 3D.** O `MapaComponent` fala com um `ControladorMapa`. O MapLibre e o Cesium implementam essa interface, então painéis, busca, pesquisa por tipo, "perto de mim", raio, rota e ficha funcionam nos dois sem mudança. A câmera passa de um modo para o outro.
 - **CesiumJS carregado só no 3D:** o `Cesium.js` (build UMD) e seus Workers/Assets são servidos em `/cesium` e injetados por `<script>` quando o usuário liga o 3D. Nada do Cesium entra no bundle inicial nem no SSR. O TypeScript usa só os tipos do pacote `cesium`.
-- **Camadas vetoriais no 3D:** o Cesium não lê PMTiles/MVT. Um *imagery provider* próprio (`PmtilesImageryProvider`) lê os mesmos `.pmtiles` do 2D, decodifica o MVT e desenha cada tile em canvas. Isso cobre o coroplético de municípios, as regiões/macros, os setores, a máscara fora de MG e as camadas OSM. O clique consulta as feições do tile (ponto em polígono) para abrir os mesmos popups do 2D.
+- **Camadas vetoriais no 3D:** o Cesium não lê PMTiles/MVT. Um *imagery provider* próprio (`mapa3d/provedor-imagem.ts`) lê os mesmos `.pmtiles` do 2D, decodifica o MVT e desenha cada tile em canvas. Isso cobre o coroplético de municípios, as regiões/macros, os setores, a máscara fora de MG e as camadas OSM. O clique consulta as feições do tile (ponto em polígono) para abrir os mesmos popups do 2D.
 - **Prédios do Google na versão completa:** o tileset cobre o globo, então abaixo de ~6 km de altura o globo (com o coroplético) é escondido e entram os prédios fotorrealistas. Pontos, raio e rota se prendem ao chão e aos tiles 3D (`CLAMP_TO_GROUND` / `classificationType: BOTH`).
 - **Celular:** `requestRenderMode` (só redesenha quando algo muda), erro de tela maior em telas pequenas, MSAA desligado, sem sombras por padrão e cache de tiles menor. Prédios e Street View só carregam sob demanda.
+- **Modo guardado:** o modo (2D/3D), as camadas OSM e as opções do 3D ficam no aparelho (`localStorage`). `?modo=2d|3d` na URL força o modo.
+- **Bundle inicial:** o orçamento de 500 kB já era estourado antes do 3D (504,8 kB). O 3D acrescenta ~20 kB (524,6 kB), porque os controles, o painel do Street View e a escolha de versão ficam em `@defer`.
 
 ### Camadas OSM (ETL)
 `pipelines/etl/camadas_osm.py` lê os GeoJSONs da Geofabrik **linha a linha** (sem carregar 1,7 GB na memória), filtra, recorta pelo limite de MG (malha IBGE 2024) e gera três PMTiles em `data/processed/tiles/`:
@@ -56,5 +58,5 @@ As regras de filtro e classe ficam em `pipelines/etl/osm.py`, com testes. Água 
 - **Análises de acesso e rotas com as camadas OSM:** o roteamento continua no Valhalla (ADR 0005), que lê o mesmo OSM. As análises ainda precisam ser definidas pelo autor.
 
 ## Consequências
-- O deploy ganha `/cesium` (~40 MB de estáticos, só baixados no 3D) e três PMTiles OSM.
+- O deploy ganha `/cesium` (~14 MB de estáticos em 343 arquivos, só baixados no 3D) e três PMTiles OSM.
 - Sem os tokens, o 3D funciona com relevo e imagens abertas, mas sem prédios. O Street View fica só no link externo.

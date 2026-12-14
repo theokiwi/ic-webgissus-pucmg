@@ -24,7 +24,8 @@
           "/icons/**",
           "/og.png",
           "/**/*.(svg|png|jpg|jpeg|webp|gif|woff|woff2)",
-          "/maplibre/**"
+          "/maplibre/**",
+          "!/cesium/**"
         ]
       }
     }
@@ -68,6 +69,8 @@
     "!/**/*__*",
     "!/**/*__*/**",
     "!/api/**",
-    "!/tiles/**"
+    "!/tiles/**",
+    "!/cesium/**",
+    "!/mapillary/**"
   ]
 }
