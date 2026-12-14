@@ -26,6 +26,30 @@ Notas de dados: SIDRA 4714 (v93 população, v6318 área) para o Censo 2022 por 
 `v0001` (total de pessoas) do agregado "básico" (a soma bate com a dos municípios); flags de serviço do CNES:
 `'1'` = sim, `'2'` = não; horários do CNES truncados/ambíguos (`08:0`, `00:8`) são descartados e contados no relatório.
 
+## Mapa de sentimentos (`etl/sentimentos/`, ADR 0012)
+
+Coleta diária de posts públicos (Bluesky, Mastodon, YouTube, Reddit) sobre unidades e serviços do SUS-MG.
+Roda no GitHub Actions (`.github/workflows/coleta-sentimentos.yml`) e grava direto no Neon, no schema
+`sentimentos` (`infra/db/003_sentimentos.sql`), que o `pnpm banco:publicar` não toca.
+
+```
+set -a; . ./.env; set +a                                              # credenciais (ver .env.example)
+pipelines/run.sh etl/sentimentos/coletar.py --simular                 # coleta e mostra, sem gravar
+pipelines/run.sh etl/sentimentos/coletar.py --redes youtube,mastodon  # grava no DATABASE_URL
+```
+
+| Arquivo | Conteúdo |
+|---|---|
+| `termos.py` | termos de serviço (P1) e plurais |
+| `vinculo.py` | regras de vínculo exata/unidade/município (P2 + revisão "tipo + nome") |
+| `municipios_ambiguos.csv` | municípios cujo nome só vale com "MG"/"Minas" (IBGE + revisão manual) |
+| `sentimento.py`, `lexico_saude.tsv` | polaridade LeIA com negação corrigida e léxico de saúde |
+| `emocoes.py` | eixos do Hourglass pelo NRC EmoLex (arquivo em `data/raw/lexicos/`, não versionado) |
+| `coletores/` | uma rede por arquivo: conversão (testada) + chamadas HTTP |
+| `banco.py`, `coletar.py` | gravação (posts novos → agregados), expurgo de 7 dias, log em `sentimentos.coleta` |
+
+Cota do YouTube: 100 `search.list` por dia; `--max-consultas-youtube N` limita em testes.
+
 ## Dados brutos esperados (não versionados)
 
 | Arquivo | Origem |

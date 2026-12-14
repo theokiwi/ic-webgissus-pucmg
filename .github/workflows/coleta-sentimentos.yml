@@ -1,0 +1,49 @@
+# Coleta diária do mapa de sentimentos (ADR 0012). Grava direto no Neon (schema `sentimentos`).
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   SENTIMENTOS_DATABASE_URL   conexão do Neon (pooler serve)
+#   YOUTUBE_API_KEY, BLUESKY_HANDLE, BLUESKY_APP_PASSWORD, MASTODON_TOKEN,
+#   REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET   (rede sem credencial é pulada)
+# Variável (não secreta):
+#   NRC_EMOLEX_URL   link do .zip do NRC EmoLex (o léxico não pode ser versionado: licença de pesquisa)
+#
+# Agendamentos só rodam a partir da branch padrão (main).
+name: Coleta de sentimentos
+
+on:
+  schedule:
+    - cron: "0 9 * * *"   # 06:00 em Brasília
+  workflow_dispatch:
+
+concurrency:
+  group: coleta-sentimentos
+  cancel-in-progress: false
+
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Léxico de emoções (NRC EmoLex)
+        if: ${{ vars.NRC_EMOLEX_URL != '' }}
+        env:
+          NRC_EMOLEX_URL: ${{ vars.NRC_EMOLEX_URL }}
+        run: |
+          mkdir -p data/raw/lexicos
+          curl -fsSL "$NRC_EMOLEX_URL" -o data/raw/lexicos/NRC-Emotion-Lexicon.zip
+
+      - name: Coletar
+        env:
+          DATABASE_URL: ${{ secrets.SENTIMENTOS_DATABASE_URL }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCIA: https://mastodon.social
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+        run: |
+          mkdir -p data
+          pipelines/run.sh etl/sentimentos/coletar.py

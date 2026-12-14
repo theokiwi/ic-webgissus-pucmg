@@ -1,0 +1,35 @@
+palavra	valor	origem
+descaso	-2.5	proposta: reclamação típica de atendimento de saúde
+lotado	-1.5	proposta
+lotada	-1.5	proposta
+superlotado	-2.0	proposta
+superlotada	-2.0	proposta
+demorado	-1.3	proposta: mesmo valor de "demora" no LeIA
+demorada	-1.3	proposta: mesmo valor de "demora" no LeIA
+sucateado	-2.0	proposta
+sucateada	-2.0	proposta
+faltou	-1.3	proposta: mesmo valor de "falta" no LeIA
+faltando	-1.3	proposta: mesmo valor de "falta" no LeIA
+faltam	-1.3	proposta: mesmo valor de "falta" no LeIA
+maltratado	-2.0	proposta
+maltratada	-2.0	proposta
+desumano	-2.5	proposta
+desumana	-2.5	proposta
+precario	-1.8	proposta
+precaria	-1.8	proposta
+humanizado	1.8	proposta
+humanizada	1.8	proposta
+resolveu	1.1	proposta: mesmo valor de "resolvido" no LeIA
+agil	1.5	proposta
+educado	1.5	proposta
+educada	1.5	proposta
+cuidadoso	1.5	proposta
+cuidadosa	1.5	proposta
+grosseira	-2.0	feminino de "grosseiro" (LeIA)
+ignorada	-1.3	feminino de "ignorado" (LeIA)
+humilhada	-1.4	feminino de "humilhado" (LeIA)
+abandonada	-2.0	feminino de "abandonado" (LeIA)
+acolhedora	1.9	feminino de "acolhedor" (LeIA)
+atenciosa	1.9	feminino de "atencioso" (LeIA)
+rapida	0.8	feminino de "rapido" (LeIA)
+obrigada	1.9	feminino de "obrigado" (LeIA)
