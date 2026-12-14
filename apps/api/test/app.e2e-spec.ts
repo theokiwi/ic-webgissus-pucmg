@@ -190,7 +190,7 @@ describe('estabelecimentos', () => {
     await http().get('/api/estabelecimentos/proximos?lat=-19.95').expect(400);
     await http().get('/api/estabelecimentos/proximos?lat=10&lon=-43.95').expect(400);
     await http().get('/api/estabelecimentos/proximos?lat=-19.95&lon=-80').expect(400);
-    await http().get(`${base}&limite=51`).expect(400);
+    await http().get(`${base}&limite=501`).expect(400);
     await http().get(`${base}&raioKm=101`).expect(400);
     await http().get(`${base}&categoria=xyz`).expect(400);
   });
