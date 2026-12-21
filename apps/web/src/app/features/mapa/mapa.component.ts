@@ -264,6 +264,14 @@ export class MapaComponent {
     this.estado.rota().visao === 'estabelecimento' ? (this.estado.rotaCalculada.dado()?.geometria.coordinates ?? null) : null,
   );
   private readonly chaveAlvo = computed(() => this.estado.alvo().chave);
+  /** Ponto e raio de "perto": só eles reenquadram o mapa (filtros, critérios a pé e cor das ruas não). */
+  private readonly circuloPerto = computed(
+    () => {
+      const r = this.estado.rota();
+      return r.visao === 'perto' && r.ponto ? { ponto: r.ponto, raio: r.raio } : null;
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -370,9 +378,13 @@ export class MapaComponent {
     });
     effect(() => {
       const c = comMapa();
-      const r = this.estado.rota();
-      if (!c || r.visao !== 'perto' || !r.ponto) return;
-      const bbox = bboxDoCirculo(r.ponto, r.raio * 1000);
+      if (c) c.definirCaminhada(this.emPerto() ? this.estado.trechosNoMapa() : null);
+    });
+    effect(() => {
+      const c = comMapa();
+      const circulo = this.circuloPerto();
+      if (!c || !circulo) return;
+      const bbox = bboxDoCirculo(circulo.ponto, circulo.raio * 1000);
       untracked(() => c.enquadrar(bbox, this.folgas(false)));
     });
     effect(() => {

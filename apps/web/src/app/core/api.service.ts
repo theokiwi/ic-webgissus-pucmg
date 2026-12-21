@@ -11,6 +11,8 @@ import {
 } from '@webgissus/domain';
 import type {
   BuscaItemDTO,
+  CaminhabilidadeDTO,
+  CriteriosCaminhada,
   EstabelecimentoDTO,
   LugarDTO,
   MacrorregiaoDTO,
@@ -101,6 +103,20 @@ export class ApiService {
   rota(de: { lat: number; lon: number }, para: { lat: number; lon: number }, modo: ModoRota = 'auto'): Observable<RotaDTO> {
     const params = new HttpParams().set('de', `${de.lat},${de.lon}`).set('para', `${para.lat},${para.lon}`).set('modo', modo);
     return this.http.get<RotaDTO>(`${this.base}/rota`, { params });
+  }
+
+  /** Ruas alcançáveis a pé a partir de um ponto, com as métricas de caminhabilidade (ADR 0014). */
+  caminhabilidade(lat: number, lon: number, raioKm: number, c: CriteriosCaminhada): Observable<CaminhabilidadeDTO> {
+    const sn = (b: boolean) => (b ? '1' : '0');
+    const params = new HttpParams()
+      .set('lat', lat)
+      .set('lon', lon)
+      .set('raio', raioKm)
+      .set('ritmo', c.ritmo)
+      .set('calcada', sn(c.calcada))
+      .set('luz', sn(c.iluminacao))
+      .set('cadeira', sn(c.cadeiraDeRodas));
+    return this.http.get<CaminhabilidadeDTO>(`${this.base}/caminhabilidade`, { params });
   }
 
   /** Mapa de sentimentos (ADR 0012): os mesmos parâmetros da URL da página. */

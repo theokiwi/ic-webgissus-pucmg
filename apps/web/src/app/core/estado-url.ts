@@ -1,5 +1,6 @@
 import { ehTemaId, TEMA_PADRAO, type TemaId } from './temas';
-import { CATEGORIAS, faixaValida, type CategoriaSlug, type FiltroRede, type ModoRota } from '@webgissus/domain';
+import { CATEGORIAS, ehRitmo, faixaValida, type CategoriaSlug, type FiltroRede, type ModoRota, type Ritmo } from '@webgissus/domain';
+import { ehCorRuas, type CorRuas } from './caminhada';
 
 
 export type Visao = 'mg' | 'macro' | 'regiao' | 'municipio' | 'estabelecimento' | 'perto';
@@ -46,6 +47,17 @@ export interface EstadoRota {
   tipo: number | null;
   min: number | null;
   max: number | null;
+  /** Visão `perto`: ruas alcançáveis a pé ligadas (ADR 0014). Os critérios abaixo só valem com ela. */
+  ape: boolean;
+  ritmo: Ritmo;
+  /** Preferir calçadas. */
+  calcada: boolean;
+  /** Preferir ruas iluminadas. */
+  luz: boolean;
+  /** Perfil de cadeira de rodas. */
+  cadeira: boolean;
+  /** Pelo que as ruas a pé são coloridas. */
+  corRuas: CorRuas;
 }
 
 export const ESTADO_INICIAL: EstadoRota = {
@@ -65,6 +77,12 @@ export const ESTADO_INICIAL: EstadoRota = {
   tipo: null,
   min: null,
   max: null,
+  ape: false,
+  ritmo: 'normal',
+  calcada: false,
+  luz: false,
+  cadeira: false,
+  corRuas: 'tempo',
 };
 
 /** Visões em que a pesquisa por tipo vale (as do painel de MG). */
@@ -124,6 +142,24 @@ function ehRede(v: string | null): v is FiltroRede {
   return v === 'publica' || v === 'privada' || v === 'todas';
 }
 
+/** Camada a pé e seus critérios (só com `ape=1`; sem ela, voltam ao padrão). */
+function lerCaminhada(params: URLSearchParams): Pick<EstadoRota, 'ape' | 'ritmo' | 'calcada' | 'luz' | 'cadeira' | 'corRuas'> {
+  if (params.get('ape') !== '1') {
+    const { ape, ritmo, calcada, luz, cadeira, corRuas } = ESTADO_INICIAL;
+    return { ape, ritmo, calcada, luz, cadeira, corRuas };
+  }
+  const ritmo = params.get('ritmo');
+  const cor = params.get('cor');
+  return {
+    ape: true,
+    ritmo: ehRitmo(ritmo) ? ritmo : ESTADO_INICIAL.ritmo,
+    calcada: params.get('calcada') === '1',
+    luz: params.get('luz') === '1',
+    cadeira: params.get('cadeira') === '1',
+    corRuas: ehCorRuas(cor) ? cor : ESTADO_INICIAL.corRuas,
+  };
+}
+
 /** Interpreta uma URL (`/municipio/3106200?cat=hospital`). URLs inválidas voltam à visão de MG. */
 export function parseRota(url: string): EstadoRota {
   const semHash = url.split('#')[0];
@@ -150,6 +186,7 @@ export function parseRota(url: string): EstadoRota {
       ponto: lerPonto(params.get('lat'), params.get('lon')),
       raio: lerRaio(params.get('raio')),
       onde: (params.get('onde') ?? '').trim().slice(0, 80),
+      ...lerCaminhada(params),
     };
   }
   if (segs.length === 2 && SO_DIGITOS.test(id)) {
@@ -187,6 +224,14 @@ export function montarUrl(e: EstadoRota): string {
     params.set('lon', String(arredondarCoord(e.ponto.lon)));
     if (e.raio !== RAIO_PADRAO) params.set('raio', String(e.raio));
     if (e.onde.trim()) params.set('onde', e.onde.trim());
+    if (e.ape) {
+      params.set('ape', '1');
+      if (e.ritmo !== ESTADO_INICIAL.ritmo) params.set('ritmo', e.ritmo);
+      if (e.calcada) params.set('calcada', '1');
+      if (e.luz) params.set('luz', '1');
+      if (e.cadeira) params.set('cadeira', '1');
+      if (e.corRuas !== ESTADO_INICIAL.corRuas) params.set('cor', e.corRuas);
+    }
   }
   if (e.visao === 'estabelecimento' && e.modoRota) {
     params.set('rota', e.modoRota);

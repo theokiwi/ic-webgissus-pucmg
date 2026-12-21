@@ -1,4 +1,5 @@
 import type { BBox } from '@webgissus/domain';
+import type { TrechoNoMapa } from '../../core/caminhada';
 import type { PontoFeature } from '../../core/geojson';
 import type { CamadasOsm, Opcoes3d } from '../../core/preferencias-mapa.service';
 import type { Tema } from '../../core/temas';
@@ -77,6 +78,8 @@ export interface ControladorMapa {
   definirToque(p: { lat: number; lon: number } | null): void;
   definirEscolha(ativa: boolean): void;
   definirRota(coordenadas: [number, number][] | null): void;
+  /** Ruas alcançáveis a pé (ADR 0014), cada trecho com a cor já calculada; null limpa. */
+  definirCaminhada(trechos: readonly TrechoNoMapa[] | null): void;
   enquadrarPontos(coordenadas: [number, number][], folgas: Folgas, maxZoom?: number): void;
   definirCamadasOsm(camadas: CamadasOsm): void;
   /** Posição (e direção) do Street View aberto, para acompanhar no mapa. */

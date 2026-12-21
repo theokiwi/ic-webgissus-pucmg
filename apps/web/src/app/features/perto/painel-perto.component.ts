@@ -1,7 +1,8 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { CATEGORIAS, categoria, situacaoFuncionamento, type ProximoDTO } from '@webgissus/domain';
-import { distancia, numero } from '../../shared/formatadores';
+import { distancia, duracao, numero } from '../../shared/formatadores';
 import { BuscaLugarComponent } from '../mapa/busca-lugar.component';
+import { CaminhadaComponent } from './caminhada.component';
 import { descreverMudanca, rotuloSituacao } from '../../shared/situacao';
 import { EstadoService } from '../../core/estado.service';
 import { RAIOS_KM, type RaioKm } from '../../core/estado-url';
@@ -13,7 +14,7 @@ export function formatarRaio(km: RaioKm): string {
 /** Painel "Perto de mim": estabelecimentos dentro de um raio a partir de um ponto (GET /api/estabelecimentos/proximos). */
 @Component({
   selector: 'app-painel-perto',
-  imports: [BuscaLugarComponent],
+  imports: [BuscaLugarComponent, CaminhadaComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="cab">
@@ -84,6 +85,11 @@ export function formatarRaio(km: RaioKm): string {
           </li>
         }
       </ul>
+
+      <!-- Carregado à parte: as ruas a pé (ADR 0014) só pesam para quem abre o "Perto de mim". -->
+      @defer (on idle) {
+        <app-caminhada />
+      }
 
       <label class="busca-raio" for="filtro-texto-perto">Filtrar neste raio</label>
       <input
@@ -177,7 +183,12 @@ export function formatarRaio(km: RaioKm): string {
                       }
                     </span>
                   </span>
-                  <b class="dist">{{ i.dist }}</b>
+                  <span class="dists">
+                    <b class="dist">{{ i.dist }}</b>
+                    @if (i.ape) {
+                      <span class="ape" [class.fora]="i.ape.fora">{{ i.ape.texto }}</span>
+                    }
+                  </span>
                 </button>
               </li>
             }
@@ -232,7 +243,10 @@ export function formatarRaio(km: RaioKm): string {
     .ordem { flex: none; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; text-shadow: 0 0 2px rgba(0,0,0,.6); }
     .corpo { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
     .linha { font-size: 0.8125rem; }
-    .dist { flex: none; font-size: 0.875rem; white-space: nowrap; }
+    .dists { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+    .dist { font-size: 0.875rem; white-space: nowrap; }
+    .ape { font-size: 0.75rem; white-space: nowrap; color: #1b5e20; font-weight: 600; }
+    .ape.fora { color: var(--texto-suave, #666); font-weight: 400; }
     .situacao { font-weight: 700; }
     .situacao[data-estado='aberto'], .situacao[data-estado='24h'] { color: #1b5e20; }
     .situacao[data-estado='fechado'] { color: #b71c1c; }
@@ -265,6 +279,18 @@ export class PainelPertoComponent {
 
   private readonly agora = signal(new Date());
 
+  /** Tempo a pé pela rede de cada unidade (só com a camada a pé carregada); a ordem segue a linha reta. */
+  private readonly tempoAPe = computed(() => {
+    const d = this.estado.caminhada.dado();
+    if (!d) return null;
+    const tempos = this.estado.temposAPe();
+    const foraTexto = `mais de ${duracao(d.tempoMaxS)} a pé`;
+    return (cnes: string) => {
+      const t = tempos.get(cnes);
+      return t === undefined ? { texto: foraTexto, fora: true } : { texto: `${duracao(t)} a pé`, fora: false };
+    };
+  });
+
   protected readonly linhas = computed(() =>
     this.estado.pertoFiltrado().map((p: ProximoDTO, idx) => {
       const sit = situacaoFuncionamento(p.horarios, p.sempreAberto, this.agora());
@@ -274,6 +300,7 @@ export class PainelPertoComponent {
         cor: categoria(p.categoria).cor,
         rotulo: categoria(p.categoria).rotulo,
         dist: distancia(p.distanciaM),
+        ape: this.tempoAPe()?.(p.cnes) ?? null,
         estado: sit.estado,
         situacao: rotuloSituacao(sit),
         mudanca: descreverMudanca(sit, this.agora()),

@@ -15,6 +15,7 @@ import {
   USO_SOLO,
   VIAS,
 } from '../../core/camadas-osm';
+import type { TrechoNoMapa } from '../../core/caminhada';
 import type { CamadasOsm } from '../../core/preferencias-mapa.service';
 import type { AcoesMapa, ControladorMapa, Folgas, ItemPerto, PontoRua, Vista } from './controlador';
 
@@ -359,6 +360,23 @@ export class MapaController implements ControladorMapa {
       paint: { 'line-color': '#1565c0', 'line-width': 2.5, 'line-opacity': 0.85 },
     });
 
+    // Ruas a pé (ADR 0014): por cima do círculo do raio e por baixo dos pontos; cor pronta em cada trecho.
+    m.addSource('caminhada', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addLayer({
+      id: 'caminhada-contorno',
+      type: 'line',
+      source: 'caminhada',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 17, 9] },
+    });
+    m.addLayer({
+      id: 'caminhada-linha',
+      type: 'line',
+      source: 'caminhada',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'cor'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 17, 6] },
+    });
+
     // Resultados de "perto de mim", posição do usuário e ponto tocado ficam por cima de tudo.
     m.addSource('perto', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addLayer({
@@ -588,6 +606,15 @@ export class MapaController implements ControladorMapa {
       ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: coordenadas }, properties: {} }]
       : [];
     (this.map.getSource('rota') as GeoJSONSource).setData({ type: 'FeatureCollection', features } as never);
+  }
+
+  definirCaminhada(trechos: readonly TrechoNoMapa[] | null): void {
+    const features = (trechos ?? []).map((t) => ({
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: t.coords },
+      properties: { cor: t.cor },
+    }));
+    (this.map.getSource('caminhada') as GeoJSONSource).setData({ type: 'FeatureCollection', features } as never);
   }
 
   /** Enquadra um conjunto de coordenadas [lon, lat]. */
