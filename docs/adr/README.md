@@ -17,3 +17,4 @@ Uma decisão por arquivo: contexto, decisão, consequências. Decisão nova que 
 | [0011](0011-visualizacao-3d-e-versoes.md) | Visualização 3D com CesiumJS, versões gratuita e completa, camadas OSM | Aceito |
 | [0012](0012-mapa-de-sentimentos.md) | Mapa de sentimentos das redes sobre unidades e serviços do SUS (coleta diária, VADER+LeIA) | Aceito |
 | [0013](0013-deploy-fly.md) | Deploy na Fly.io (iad): site, API, PostGIS, Valhalla e coleta diária | Aceito |
+| [0014](0014-caminhabilidade.md) | Caminhabilidade no "Perto de mim": ruas a pé pela rede (Valhalla), declividade SRTM, Entorno do Censo 2022 e tags OSM | Aceito |
