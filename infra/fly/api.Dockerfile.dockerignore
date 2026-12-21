@@ -1,0 +1,17 @@
+# Ignore do build da API na Fly. O BuildKit usa <Dockerfile>.dockerignore no lugar do .dockerignore da raiz.
+# Igual ao da raiz, mas deixa entrar data/processed/tiles (os PMTiles vão dentro da imagem).
+**/node_modules
+**/dist
+**/.angular
+.git
+.vercel
+docs
+pipelines
+infra
+.env
+.env.*
+# Lista explícita do que fica fora de data/ (sem negações).
+data/raw
+data/interim
+data/divulgacao
+data/processed/valhalla

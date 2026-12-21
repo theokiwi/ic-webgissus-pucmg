@@ -1,0 +1,37 @@
+# Site (Angular SSR + proxy de /api e /tiles para a API). Ver ADR 0013.
+# Deploy: infra/fly/deploy.sh site   (contexto = raiz do repositório, Dockerfile = apps/web/Dockerfile)
+app = 'webgissus-mg'
+primary_region = 'iad'
+
+[build.args]
+  # /sobre e /privacidade são prerenderizadas no build com esta URL em og:url e og:image.
+  PUBLIC_URL = 'https://webgissus-mg.fly.dev'
+
+[env]
+  PUBLIC_URL = 'https://webgissus-mg.fly.dev'
+  # API privada (Flycast): o proxy da Fly liga a máquina da API se ela estiver parada.
+  API_URL = 'http://webgissus-mg-api.flycast'
+  NG_ALLOWED_HOSTS = 'webgissus-mg.fly.dev'
+
+[http_service]
+  internal_port = 4000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = 'requests'
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    grace_period = '20s'
+    interval = '15s'
+    timeout = '3s'
+    method = 'GET'
+    path = '/manifest.webmanifest'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'

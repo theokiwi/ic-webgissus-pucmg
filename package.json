@@ -21,6 +21,8 @@
     "build:vercel": "node infra/vercel/build.mjs",
     "deploy:vercel": "infra/vercel/deploy.sh",
     "banco:publicar": "infra/vercel/publicar-banco.sh",
+    "banco:publicar:fly": "infra/fly/publicar-banco.sh",
+    "deploy:fly": "infra/fly/deploy.sh",
     "divulgacao:qr": "node apps/web/scripts/gerar-qr-divulgacao.mjs"
   },
   "devDependencies": {
