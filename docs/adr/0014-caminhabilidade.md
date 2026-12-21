@@ -56,7 +56,7 @@ Pedido do autor: implementar a função no projeto, com **o caminho aparecendo j
   - a origem só se prende a uma via dentro do próprio raio (`search_cutoff`). Mais longe, a caminhada começaria num lugar que a pessoa não alcança. Nesse caso o `/expansion` volta vazio (sem o erro 171), e a API responde 422.
 - **Declividade:** elevação SRTM (Tilezen, ~30 m) ligada no build do Valhalla (`build_elevation`). Os `.hgt` são recompactados em gzip, porque o servidor lê `.hgt.gz` direto: ~1 GB a mais na imagem da Fly, em vez de ~3,5 GB. A declividade de um trecho é |Δh| ÷ comprimento, com as alturas das pontas consultadas em `/height`. A resolução de 30 m deixa trechos curtos ruidosos, por isso a declividade só é calculada em trechos de 20 m ou mais. O mesmo build dá ao perfil `wheelchair` a restrição `max_grade`.
 - **Atributos OSM por trecho:**
-  - as vias e os pontos de pedestre do OSM vão para o PostGIS (`via_pedestre`, `ponto_pedestre`);
+  - as vias e os pontos de pedestre do OSM vão para o PostGIS (`via_pedestre`, `ponto_pedestre`). Só entram as vias com alguma informação de pedestre (calçada, superfície, iluminação, lisura ou escada): 1,09 de 2,26 milhões. Para a API, via sem atributo e ausência de via dão o mesmo "sem informação", e o corte reduz o banco de 1,3 GB para 840 MB. Efeito colateral medido (1 km no centro de BH): ~50 m de 38,8 km (0,1%) passam a casar com uma via vizinha a menos de 2 m;
   - cada trecho do Valhalla recebe as tags da via mais próxima do seu ponto médio, a até 2 m. Como o Valhalla devolve a geometria do próprio OSM com 6 casas decimais, o ponto médio cai sobre a via.
   - travessias, rebaixamentos de guia e piso tátil são os pontos a até 5 m dos trechos alcançados.
 - **Mapeamento das tags OSM:** decisão técnica, interpretando o wiki do OSM; o autor pode revisar.
@@ -100,7 +100,8 @@ Pedido do autor: implementar a função no projeto, com **o caminho aparecendo j
 - **Carga:** `pipelines/run.sh etl/caminhabilidade.py`, separado da carga do CNES, porque não depende da competência. Lê o recorte `data/interim/osm/mg.osm.pbf` (o mesmo do Valhalla) com pyosmium e o Entorno do FTP do IBGE.
 
 ## Consequências
-- O banco cresce com 2,26 milhões de vias (todo `highway` existente do recorte, não só as de pedestre, porque o Valhalla anda por ruas comuns; ficam de fora as projetadas, em obra, abandonadas e similares), 60 mil pontos de pedestre e os 51 mil setores (centenas de MB). `pnpm banco:publicar:fly` já copia as tabelas novas.
+- O banco passa de ~120 MB para 840 MB: 1,09 milhão de vias com atributo (523 MB), 60 mil pontos de pedestre e os 51 mil setores (175 MB). `pnpm banco:publicar:fly` já copia as tabelas novas.
+- A publicação no Postgres da Fly passou a ser segura: a restauração é uma transação só (falhou, nada muda) e o script estima o pico de disco antes de começar (ocupado + banco novo + WAL da restauração, medido em 0,87 × o banco) e recusa sem folga de 10%, dizendo o tamanho a pedir. Em 21/12/2026: 750 MB em uso de 2 GB e pico estimado de 2,35 GB, então o disco do cluster precisa ir para 5 GB antes da primeira publicação com a caminhabilidade. Simplificar as geometrias a ~1 m economizaria só ~130 MB e não resolve.
 - A API passa a usar funções do domínio em runtime (`agregarEntorno`, classes de declividade). As imagens de produção já embutem o domínio. Para `pnpm start`/`start:dev` local, `apps/api/scripts/dominio-ts.mjs` ensina o Node a achar o `.ts` dos imports `./x.js` do pacote.
 - A imagem do Valhalla na Fly cresce ~1 GB (elevação). `pnpm rotas:preparar` agora também baixa os SRTM.
 - A declividade herda a resolução do SRTM: bom para ladeiras de quarteirão, ruim para degraus e rampas curtas.

@@ -8,6 +8,13 @@
 # Lê FLY_MPG_CLUSTER e FLY_MPG_PROXY_URL de .env.fly (não versionado).
 # Publicação do ETL: como no Neon (ADR 0007/0009/0012), acesso_diario e o schema sentimentos são da produção
 # e ficam fora do dump. A migração do Neon copia tudo, inclusive eles.
+#
+# Publicação segura (ADR 0014):
+#   - a restauração é uma transação só (--single-transaction): se algo falhar, nada muda na produção.
+#     Enquanto ela roda, as consultas às tabelas trocadas esperam; o site fica lento, mas não quebra.
+#   - antes de começar, o script estima o pico de disco (o que já está ocupado + o banco novo + o WAL que a
+#     restauração gera, ~0,9 × o banco) e recusa publicar sem folga: disco cheio na escrita do WAL derruba o
+#     Postgres, em vez de só desfazer a transação. A mensagem diz o tamanho de disco a pedir.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -61,7 +68,7 @@ for e in "${EXTENSOES[@]}"; do
     || "$FLY" mpg databases extensions enable "$e" --cluster "$CLUSTER" --database "${DESTINO##*/}"
 done
 
-# Sem --exit-on-error: avisos de COMMENT/OWNER em extensões são esperados num banco gerenciado.
+# Migração do Neon sem --exit-on-error: avisos de COMMENT/OWNER em extensões são esperados num banco gerenciado.
 if [[ $DO_NEON -eq 1 ]]; then
   echo "▸ dump completo do Neon → restore na Fly (as URLs não são exibidas)"
   docker run --rm --network host -e ORIGEM "$IMAGEM" sh -c 'pg_dump -d "$ORIGEM" -Fc --no-owner --no-privileges "$@"' _ "${SEM_EXT[@]}" \
@@ -69,12 +76,40 @@ if [[ $DO_NEON -eq 1 ]]; then
         sh -c 'pg_restore --no-owner --no-privileges --no-comments --clean --if-exists -d "$DESTINO"' \
     || echo "(pg_restore terminou com avisos; conferindo o resultado abaixo)"
 else
-  echo "▸ dump do banco local → restore na Fly (a URL não é exibida)"
+  TMP="$(mktemp -d)"
+  trap 'kill $PROXY 2>/dev/null || true; rm -rf "$TMP"' EXIT
+  echo "▸ dump do banco local"
   docker exec "$CONTAINER" pg_dump -U webgissus -d webgissus -Fc --no-owner --no-privileges "${SEM_EXT[@]}" \
-      --exclude-table=acesso_diario --exclude-schema=sentimentos \
-    | docker run -i --rm --network host -e DESTINO "$IMAGEM" \
-        sh -c 'pg_restore --no-owner --no-privileges --no-comments --clean --if-exists -d "$DESTINO"' \
-    || echo "(pg_restore terminou com avisos; conferindo o resultado abaixo)"
+      --exclude-table=acesso_diario --exclude-schema=sentimentos > "$TMP/banco.dump"
+
+  echo "▸ espaço no cluster"
+  MB=$((1024 * 1024))
+  status="$("$FLY" mpg status "$CLUSTER" --json)"
+  usado=$(grep -o '"storage_used_bytes": *[0-9]*' <<<"$status" | grep -o '[0-9]*$' || true)
+  total=$(grep -o '"storage_provisioned_bytes": *[0-9]*' <<<"$status" | grep -o '[0-9]*$' || true)
+  [[ -n "$usado" && -n "$total" ]] || { echo "Não consegui ler o espaço do cluster (fly mpg status --json)." >&2; exit 1; }
+  novo=$(docker exec "$CONTAINER" psql -U webgissus -d webgissus -Atc "select pg_database_size(current_database())")
+  # Pico: tudo o que já está ocupado (inclusive o banco antigo, que só sai no fim da transação), o banco novo
+  # e o WAL da restauração (medido: 0,87 × o banco). Margem: o pico não passa de 90% do disco.
+  pico=$((usado + novo + novo * 9 / 10))
+  limite=$((total * 9 / 10))
+  printf "  em uso %d MB de %d MB; banco novo %d MB; pico estimado %d MB (limite %d MB)\n" \
+    $((usado / MB)) $((total / MB)) $((novo / MB)) $((pico / MB)) $((limite / MB))
+  if (( pico > limite )); then
+    # Sugestão: o dobro do pico, arredondado para cima em GB (folga para as próximas cargas e o WAL normal).
+    sugestao=$(( (2 * pico + 1024 * MB - 1) / (1024 * MB) ))
+    echo "✗ Espaço insuficiente: nada foi enviado à produção." >&2
+    echo "  Peça para aumentar o disco do cluster $CLUSTER para pelo menos $sugestao GB (hoje: $((total / (1024 * MB))) GB)." >&2
+    exit 1
+  fi
+
+  echo "▸ restore na Fly, numa transação só (a URL não é exibida)"
+  if ! docker run -i --rm --network host -e DESTINO "$IMAGEM" \
+      sh -c 'pg_restore --single-transaction --no-owner --no-privileges --no-comments --clean --if-exists -d "$DESTINO"' \
+      < "$TMP/banco.dump"; then
+    echo "✗ A restauração falhou e foi desfeita: a produção continua com os dados anteriores." >&2
+    exit 1
+  fi
   echo "▸ tabela de acessos (não é sobrescrita)"
   psql_fly < "$RAIZ/infra/db/002_acessos.sql"
 fi

@@ -32,7 +32,7 @@ pnpm dev:api                     # http://localhost:3000
 pnpm db:up / db:down             # PostGIS em 127.0.0.1:5432
 pnpm rotas:preparar              # baixa OSM, recorta MG e gera tiles + elevação SRTM do Valhalla (~min, 4 GB RAM)
 pnpm rotas:up / rotas:down       # Valhalla em 127.0.0.1:8002 (perfil `rotas`; VALHALLA_URL na API)
-pnpm banco:publicar:fly          # copia o PostGIS local para o Postgres da Fly (.env.fly)
+pnpm banco:publicar:fly          # copia o PostGIS local para o Postgres da Fly (.env.fly), numa transação; recusa sem espaço em disco
 pnpm deploy:fly [rotas|api|site|coleta]  # deploy de produção na Fly.io (ADR 0013); flyctl em ~/.fly/bin
 pnpm banco:publicar / deploy:vercel      # deploy antigo (Vercel + Neon, ADR 0007), ainda no ar
 pnpm divulgacao:qr <url-pública>  # QR codes de /cartaz, /insta e /whats em data/divulgacao (ADR 0009)
