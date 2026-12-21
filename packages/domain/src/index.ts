@@ -6,3 +6,4 @@ export * from './divulgacao.js';
 export * from './transparencia.js';
 export * from './pesquisa.js';
 export * from './sentimentos.js';
+export * from './caminhabilidade.js';

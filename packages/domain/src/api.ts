@@ -4,6 +4,15 @@
  */
 import type { CategoriaSlug } from './categorias.js';
 import type { IndicadorMunicipal } from './pesquisa.js';
+import type {
+  ClasseCalcada,
+  ClasseDeclividade,
+  ClasseIluminacao,
+  ClasseLisura,
+  ClasseSuperficie,
+  CriteriosCaminhada,
+  EntornoAgregado,
+} from './caminhabilidade.js';
 
 /** GET /api/meta */
 export interface MetaDTO {
@@ -196,6 +205,86 @@ export interface RotaDTO {
   duracaoS: number;
   geometria: { type: 'LineString'; coordinates: [number, number][] };
   passos: { instrucao: string; distanciaM: number; duracaoS: number }[];
+}
+
+/**
+ * GET /api/caminhabilidade?lat=&lon=&raio=&ritmo=&calcada=0|1&luz=0|1&cadeira=0|1 (ADR 0014).
+ * `raio` é o raio do "Perto de mim" em km; o tempo máximo sai de tempoMaximoCaminhadaMin(raio).
+ */
+export interface CaminhabilidadeDTO {
+  tempoMaxS: number;
+  criterios: CriteriosCaminhada;
+  /** false quando o Valhalla não tem elevação: declividade fica nula. */
+  elevacao: boolean;
+  trechos: { type: 'FeatureCollection'; features: TrechoFeature[] };
+  metricas: MetricasCaminhabilidadeDTO;
+  /** Tempo a pé pela rede das unidades do universo dentro do tempo máximo, do mais perto ao mais longe. */
+  unidades: TempoUnidadeDTO[];
+}
+
+export interface TempoUnidadeDTO {
+  cnes: string;
+  tempoS: number;
+  distanciaM: number;
+}
+
+export interface TrechoFeature {
+  type: 'Feature';
+  geometry: { type: 'LineString'; coordinates: [number, number][] };
+  properties: TrechoProps;
+}
+
+/** Um trecho de rua alcançado a pé, já cortado no tempo máximo. */
+export interface TrechoProps {
+  /** Tempo a pé desde a origem no início e no fim do trecho (s). */
+  t0: number;
+  t1: number;
+  /** Comprimento (m). */
+  m: number;
+  /** Declividade em % (módulo), null sem elevação ou em trecho curto. */
+  decl: number | null;
+  declClasse: ClasseDeclividade | null;
+  calcada: ClasseCalcada;
+  superficie: ClasseSuperficie;
+  iluminacao: ClasseIluminacao;
+  lisura: ClasseLisura;
+  /** Nome da via no OSM. */
+  nome: string | null;
+}
+
+/** Extensões em metros de rua alcançável, por classe. */
+export type ExtensaoPorClasse<K extends string> = Record<K, number>;
+
+export interface MetricasCaminhabilidadeDTO {
+  rede: {
+    /** Extensão de rua alcançável (m). */
+    extensaoM: number;
+    /** Área alcançável (km², polígono da isócrona). */
+    areaKm2: number | null;
+    /** Área alcançável ÷ área do círculo andado em linha reta no mesmo tempo, a 5,1 km/h. */
+    pedshed: number | null;
+    /** Pontas compartilhadas por 3 ou mais trechos, por km² da área alcançável. */
+    cruzamentosPorKm2: number | null;
+  };
+  declividade: {
+    /** Média ponderada pelo comprimento (%), só trechos com dado. */
+    mediaPct: number | null;
+    maximaPct: number | null;
+    porClasse: ExtensaoPorClasse<ClasseDeclividade>;
+    semDadoM: number;
+  };
+  osm: {
+    calcada: ExtensaoPorClasse<ClasseCalcada>;
+    superficie: ExtensaoPorClasse<ClasseSuperficie>;
+    iluminacao: ExtensaoPorClasse<ClasseIluminacao>;
+    lisura: ExtensaoPorClasse<ClasseLisura>;
+    escadasM: number;
+    /** Pontos a até 5 m das ruas alcançadas. */
+    travessias: { comFaixa: number; semaforo: number; semMarcacao: number; semInfo: number };
+    guias: { rebaixada: number; alta: number };
+    pisoTatil: { com: number; sem: number };
+  };
+  censo: EntornoAgregado;
 }
 
 /** Corpo de erro padrão. */
