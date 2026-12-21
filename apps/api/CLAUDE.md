@@ -42,3 +42,5 @@ Variáveis de ambiente (lidas de `.env` em `apps/api` ou na raiz):
 | `GEOCODER_URL` | `https://photon.komoot.io` | Photon (geocodificador OSM) usado por `/api/lugares` (ADR 0008) |
 
 Na Vercel (ADR 0007) a entrada é `src/vercel.ts`, empacotada por `infra/vercel/build.mjs`; sem tiles nem Swagger.
+
+Na Fly.io (ADR 0013) roda a imagem `infra/fly/api.Dockerfile` (`dist/main.js`, com os PMTiles em `/data/tiles`). As imagens Docker passam por `scripts/embutir-dominio.mjs`, que embute `@webgissus/domain` (TypeScript-fonte) no `dist/main.js`.

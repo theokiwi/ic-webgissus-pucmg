@@ -11,6 +11,7 @@ RUN pnpm install --frozen-lockfile --filter api...
 COPY packages/domain packages/domain
 COPY apps/api apps/api
 RUN pnpm --filter api build \
+ && (cd apps/api && node scripts/embutir-dominio.mjs) \
  && pnpm --filter api deploy --legacy --prod /out
 
 FROM node:22-bookworm-slim
