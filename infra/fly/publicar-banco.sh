@@ -12,7 +12,7 @@
 # Publicação segura (ADR 0014):
 #   - a restauração é uma transação só (--single-transaction): se algo falhar, nada muda na produção.
 #     Enquanto ela roda, as consultas às tabelas trocadas esperam; o site fica lento, mas não quebra.
-#   - antes de começar, o script estima o pico de disco (o que já está ocupado + o banco novo + o WAL que a
+#   - antes de começar, o script estima o pico de disco de cada nó (o que já está ocupado + o banco novo + o WAL que a
 #     restauração gera, ~0,9 × o banco) e recusa publicar sem folga: disco cheio na escrita do WAL derruba o
 #     Postgres, em vez de só desfazer a transação. A mensagem diz o tamanho de disco a pedir.
 set -euo pipefail
@@ -87,19 +87,24 @@ else
   status="$("$FLY" mpg status "$CLUSTER" --json)"
   usado=$(grep -o '"storage_used_bytes": *[0-9]*' <<<"$status" | grep -o '[0-9]*$' || true)
   total=$(grep -o '"storage_provisioned_bytes": *[0-9]*' <<<"$status" | grep -o '[0-9]*$' || true)
-  [[ -n "$usado" && -n "$total" ]] || { echo "Não consegui ler o espaço do cluster (fly mpg status --json)." >&2; exit 1; }
+  replicas=$(grep -o '"replicas": *[0-9]*' <<<"$status" | head -1 | grep -o '[0-9]*$' || true)
+  [[ -n "$usado" && -n "$total" && -n "$replicas" ]] || { echo "Não consegui ler o espaço do cluster (fly mpg status --json)." >&2; exit 1; }
+  # A Fly soma os nós (primário + réplicas); cada nó tem o seu disco e recebe o banco inteiro.
+  nos=$((replicas + 1))
+  usado=$((usado / nos))
+  total=$((total / nos))
   novo=$(docker exec "$CONTAINER" psql -U webgissus -d webgissus -Atc "select pg_database_size(current_database())")
   # Pico: tudo o que já está ocupado (inclusive o banco antigo, que só sai no fim da transação), o banco novo
   # e o WAL da restauração (medido: 0,87 × o banco). Margem: o pico não passa de 90% do disco.
   pico=$((usado + novo + novo * 9 / 10))
   limite=$((total * 9 / 10))
-  printf "  em uso %d MB de %d MB; banco novo %d MB; pico estimado %d MB (limite %d MB)\n" \
-    $((usado / MB)) $((total / MB)) $((novo / MB)) $((pico / MB)) $((limite / MB))
+  printf "  por nó (%d nós): em uso %d MB de %d MB; banco novo %d MB; pico estimado %d MB (limite %d MB)\n" \
+    $nos $((usado / MB)) $((total / MB)) $((novo / MB)) $((pico / MB)) $((limite / MB))
   if (( pico > limite )); then
     # Sugestão: o dobro do pico, arredondado para cima em GB (folga para as próximas cargas e o WAL normal).
     sugestao=$(( (2 * pico + 1024 * MB - 1) / (1024 * MB) ))
     echo "✗ Espaço insuficiente: nada foi enviado à produção." >&2
-    echo "  Peça para aumentar o disco do cluster $CLUSTER para pelo menos $sugestao GB (hoje: $((total / (1024 * MB))) GB)." >&2
+    echo "  Peça para aumentar o disco do cluster $CLUSTER para pelo menos $sugestao GB por nó (hoje: $((total / (1024 * MB))) GB por nó)." >&2
     exit 1
   fi
 
