@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import compression from 'compression';
 
 /** data/processed/tiles na raiz do repositório (apps/api/{src,dist} -> ../../../data). */
 export const TILES_DIR_PADRAO = resolve(import.meta.dirname, '../../../data/processed/tiles');
@@ -23,6 +24,9 @@ export function configurarApp(app: NestExpressApplication, opcoes: OpcoesApp = {
     .filter(Boolean);
 
   app.setGlobalPrefix('api');
+  // gzip das respostas JSON da API (a caminhabilidade passa de 1 MB sem compressão). Os tiles
+  // ficam de fora: são lidos por HTTP Range, que não combina com compressão em trânsito.
+  app.use(compression({ filter: (req, res) => !req.url.startsWith('/tiles') && compression.filter(req, res) }));
   app.enableCors({
     origin: origens,
     methods: ['GET', 'HEAD', 'OPTIONS'],
