@@ -30,9 +30,10 @@ ip_privado() {
 
 deploy_rotas() {
   local ctx="data/processed/valhalla"
-  [[ -f "$ctx/valhalla_tiles.tar" ]] || { echo "Falta $ctx/valhalla_tiles.tar: pnpm rotas:preparar" >&2; exit 1; }
+  [[ -f "$ctx/valhalla_tiles.tar" && -d "$ctx/elevation_data" ]] \
+    || { echo "Falta $ctx/valhalla_tiles.tar ou elevation_data: pnpm rotas:preparar" >&2; exit 1; }
   ip_privado webgissus-mg-rotas
-  echo "▸ rotas (Valhalla, ~1 GB de tiles na imagem)"
+  echo "▸ rotas (Valhalla, ~1 GB de tiles + ~1 GB de elevação na imagem)"
   fly deploy "$ctx" -c "$RAIZ/infra/fly/rotas.toml" --dockerfile "$RAIZ/infra/fly/rotas.Dockerfile" \
     --remote-only --no-public-ips --ha=false
 }

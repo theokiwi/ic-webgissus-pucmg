@@ -3,7 +3,8 @@
 # Etapas (todas idempotentes; use --forcar para refazer tudo):
 #   1. baixa o extrato OSM do Sudeste (Geofabrik) e confere o MD5;
 #   2. recorta MG + faixa de ~30 km (osmium em container);
-#   3. gera os tiles do Valhalla (container oficial).
+#   3. gera os tiles do Valhalla (container oficial), com elevação SRTM (ADR 0014);
+#   4. compacta os tiles de elevação (.hgt -> .hgt.gz, que o Valhalla lê direto).
 # Uso: infra/valhalla/preparar.sh [--forcar]
 set -euo pipefail
 
@@ -63,8 +64,11 @@ else
 fi
 
 # --- 3. Tiles do Valhalla ------------------------------------------------
-if [[ $FORCAR -eq 1 || ! -f "$TILES/valhalla_tiles.tar" || "$MG" -nt "$TILES/valhalla_tiles.tar" ]]; then
-  echo "==> Gerando tiles do Valhalla (limite $MEMORIA, $THREADS threads)"
+if [[ $FORCAR -eq 1 || ! -f "$TILES/valhalla_tiles.tar" || "$MG" -nt "$TILES/valhalla_tiles.tar" \
+      || ! -d "$TILES/elevation_data" ]]; then
+  echo "==> Gerando tiles do Valhalla com elevação (limite $MEMORIA, $THREADS threads)"
+  # build_elevation: o script da imagem gera o grafo, baixa os SRTM (Tilezen, ~30 m) cobertos por ele e
+  # só então calcula a declividade das arestas (etapa "enhance"). Sem isso, /height devolve null.
   # Os arquivos gerados pertencem ao root (container): limpa de dentro dele.
   docker run --rm -v "$TILES:/custom_files" --entrypoint sh "$IMG_VALHALLA" -c \
     'find /custom_files -mindepth 1 -delete'
@@ -72,11 +76,16 @@ if [[ $FORCAR -eq 1 || ! -f "$TILES/valhalla_tiles.tar" || "$MG" -nt "$TILES/val
   docker run --rm --network host --memory "$MEMORIA" --memory-swap "$MEMORIA" \
     -v "$TILES:/custom_files" \
     -e server_threads="$THREADS" -e serve_tiles=False \
-    -e build_tar=True -e build_admins=True -e build_time_zones=False \
+    -e build_tar=True -e build_admins=True -e build_time_zones=False -e build_elevation=True \
     -e force_rebuild=True \
     "$IMG_VALHALLA" build_tiles
   docker run --rm -v "$TILES:/custom_files" --entrypoint sh "$IMG_VALHALLA" -c \
     'rm -rf /custom_files/mg.osm.pbf /custom_files/valhalla_tiles'   # o servidor usa só o .tar
+  # O script da imagem baixa os SRTM descompactados (~26 MB por grau, ~3,5 GB em MG). O servidor também lê
+  # .hgt.gz: compactar reduz a imagem da Fly para ~1 GB de elevação.
+  echo "==> Compactando os tiles de elevação"
+  docker run --rm -v "$TILES:/custom_files" --entrypoint sh "$IMG_VALHALLA" -c \
+    "find /custom_files/elevation_data -name '*.hgt' -print0 | xargs -0 -r -P $THREADS -n 8 gzip -f"
 else
   echo "==> Tiles já gerados: $TILES/valhalla_tiles.tar"
 fi
