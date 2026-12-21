@@ -5,7 +5,7 @@ import pytest
 from etl.caminhabilidade_regras import (
     COLUNAS_FACES, LinhaFacesInvalida, classificar_calcada, classificar_guia, classificar_iluminacao,
     classificar_lisura, classificar_piso_tatil, classificar_superficie, classificar_travessia, faces_de_linha,
-    nome_via, ponto_entra, via_entra,
+    nome_via, ponto_entra, via_entra, via_tem_atributo,
 )
 
 
@@ -13,6 +13,18 @@ from etl.caminhabilidade_regras import (
                                       ("proposed", False), ("construction", False), (None, False), ("", False)])
 def test_via_entra(hw, entra):
     assert via_entra({"highway": hw} if hw is not None else {}) is entra
+
+
+@pytest.mark.parametrize("classes, escada, tem", [
+    (("sem_info", "sem_info", "sem_info", "sem_info"), False, False),
+    (("sem_info", "sem_info", "sem_info", "sem_info"), True, True),       # escada sem outra tag
+    (("via_pedestre", "sem_info", "sem_info", "sem_info"), False, True),  # footway sem tags
+    (("sem_info", "pavimentada", "sem_info", "sem_info"), False, True),
+    (("sem_info", "sem_info", "sem", "sem_info"), False, True),
+    (("sem_info", "sem_info", "sem_info", "ruim"), False, True),
+])
+def test_via_tem_atributo(classes, escada, tem):
+    assert via_tem_atributo(*classes, escada) is tem
 
 
 @pytest.mark.parametrize("tags,classe", [

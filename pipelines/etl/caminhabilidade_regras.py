@@ -84,6 +84,15 @@ def classificar_lisura(tags: Tags) -> str:
     return LISURA.get(_v(tags, "smoothness") or "", "sem_info")
 
 
+def via_tem_atributo(calcada: str, superficie: str, iluminacao: str, lisura: str, escada: bool) -> bool:
+    """A via traz alguma informação de pedestre? Sem nenhuma, ela não é gravada (ADR 0014).
+
+    Para a API, uma via sem atributo e a ausência de via dão o mesmo resultado (tudo "sem informação"),
+    então guardá-las só ocupa espaço: são cerca de metade das vias de MG.
+    """
+    return escada or any(c != "sem_info" for c in (calcada, superficie, iluminacao, lisura))
+
+
 def nome_via(tags: Tags) -> str | None:
     n = (tags.get("name") or "").strip()
     return n or None

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS setor_entorno (
 );
 
 -- Vias do OSM (recorte MG + 30 km, o mesmo do Valhalla) com as classes de pedestre já calculadas pelo ETL.
+-- Só as vias com alguma informação de pedestre (ou escada): sem a via, a API já entende "sem informação".
 CREATE TABLE IF NOT EXISTS via_pedestre (
   way_id      bigint PRIMARY KEY,
   highway     text    NOT NULL,

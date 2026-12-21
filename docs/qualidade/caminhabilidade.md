@@ -1,6 +1,6 @@
 # Relatório da carga de caminhabilidade (ADR 0014)
 
-Gerado por `pipelines/etl/caminhabilidade.py` em 2026-12-21T18:54:11+00:00. Status: **ok**.
+Gerado por `pipelines/etl/caminhabilidade.py` em 2026-12-21T19:56:59+00:00. Status: **ok**.
 
 ## Setores e Entorno (Censo 2022)
 
@@ -17,7 +17,8 @@ Gerado por `pipelines/etl/caminhabilidade.py` em 2026-12-21T18:54:11+00:00. Stat
 
 | Contagem | n |
 |---|---:|
-| vias | 2,257,416 |
+| vias_sem_atributo | 1,162,656 |
+| vias | 1,094,760 |
 | pontos | 59,851 |
 | vias_fora | 12,596 |
 | pontos_sem_classe | 140 |

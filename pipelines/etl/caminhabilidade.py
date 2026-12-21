@@ -36,7 +36,7 @@ from etl import baixar  # noqa: E402
 from etl.caminhabilidade_regras import (  # noqa: E402
     COLUNAS_FACES, LinhaFacesInvalida, classificar_calcada, classificar_guia, classificar_iluminacao,
     classificar_lisura, classificar_piso_tatil, classificar_superficie, classificar_travessia, faces_de_linha,
-    nome_via, ponto_entra, via_entra,
+    nome_via, ponto_entra, via_entra, via_tem_atributo,
 )
 from etl.transformacoes import para_multipolygon  # noqa: E402
 
@@ -149,10 +149,14 @@ def ler_osm(cur: psycopg.Cursor) -> dict:
                     continue
                 c = (classificar_calcada(tags), classificar_superficie(tags), classificar_iluminacao(tags),
                      classificar_lisura(tags))
-                cv.write_row((o.id, tags["highway"].strip().lower(), nome_via(tags), *c,
-                              tags["highway"].strip().lower() == "steps", geom))
+                hw = tags["highway"].strip().lower()
+                # As classes contam todas as vias (o relatório mostra a falta de tag); só as com atributo vão ao banco.
                 for k, v in zip(("calcada", "superficie", "iluminacao", "lisura"), c):
                     classes[k][v] += 1
+                if not via_tem_atributo(*c, hw == "steps"):
+                    cont["vias_sem_atributo"] += 1
+                    continue
+                cv.write_row((o.id, hw, nome_via(tags), *c, hw == "steps", geom))
                 cont["vias"] += 1
                 if cont["vias"] % 200_000 == 0:
                     log(f"  {cont['vias']:,} vias")
