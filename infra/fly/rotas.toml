@@ -1,0 +1,32 @@
+# Valhalla (rotas desenhadas, ADR 0005), privado (só Flycast). Ver ADR 0013.
+# Deploy: infra/fly/deploy.sh rotas   (contexto = data/processed/valhalla, gerado por pnpm rotas:preparar)
+# Sem tráfego, a máquina para; a primeira rota depois disso espera ela ligar (a API dá 10 s).
+app = 'webgissus-mg-rotas'
+primary_region = 'iad'
+
+[env]
+  use_tiles_ignore_pbf = 'True'
+  force_rebuild = 'False'
+  build_tar = 'False'
+  build_admins = 'False'
+  build_time_zones = 'False'
+  serve_tiles = 'True'
+  server_threads = '2'
+
+[http_service]
+  internal_port = 8002
+  force_https = false
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = '60s'
+    interval = '30s'
+    timeout = '5s'
+    method = 'GET'
+    path = '/status'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '2gb'

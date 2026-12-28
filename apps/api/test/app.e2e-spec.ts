@@ -15,10 +15,49 @@ let tilesDir: string;
 let valhalla: Server;
 let valhallaUrl: string;
 let ultimoCorpo: any;
+/** Último corpo recebido por rota do Valhalla falso (as chamadas da caminhabilidade correm em paralelo). */
+const corpoPorUrl: Record<string, any> = {};
 let valhallaStatus = 200;
 
 // polyline6 de [(-19.95,-43.95), (-19.94,-43.94)] (lat,lon)
 const SHAPE = '~ys`e@~ynyrA_pR_pR';
+
+// Valhalla falso da caminhabilidade (ADR 0014): duas arestas saindo de (-19.95, -43.95), a primeira
+// para o norte (~111 m) e a segunda para o leste (~105 m), sobre a via e o setor de fixtures/caminhabilidade.sql.
+let expansaoVazia = false;
+const RESPOSTAS_CAMINHADA: Record<string, (corpo: any) => unknown> = {
+  '/expansion': () => ({
+    type: 'FeatureCollection',
+    features: expansaoVazia
+      ? []
+      : [
+          {
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: [[-43.95, -19.95], [-43.95, -19.949]] },
+            properties: { edge_id: 1, pred_edge_id: 0, duration: 80, distance: 111 },
+          },
+          {
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: [[-43.95, -19.949], [-43.949, -19.949]] },
+            properties: { edge_id: 2, pred_edge_id: 1, duration: 160, distance: 216 },
+          },
+        ],
+  }),
+  '/isochrone': () => ({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [[[-43.952, -19.952], [-43.947, -19.952], [-43.947, -19.947], [-43.952, -19.947], [-43.952, -19.952]]] },
+      },
+    ],
+  }),
+  // 10 m de desnível no 1º trecho (~9%), plano no 2º.
+  '/height': (c) => ({ height: c.shape.map((_: unknown, i: number) => [800, 810, 810, 810][i] ?? null) }),
+  '/sources_to_targets': (c) => ({
+    sources_to_targets: [c.targets.map((_: unknown, i: number) => ({ time: 60 + 1000 * i, distance: 0.05 + i }))],
+  }),
+};
 
 async function subir(env: Record<string, string | undefined>) {
   Object.assign(process.env, env);
@@ -39,8 +78,14 @@ beforeAll(async () => {
     req.on('data', (c) => (corpo += c));
     req.on('end', () => {
       ultimoCorpo = { url: req.url, corpo: JSON.parse(corpo) };
+      corpoPorUrl[req.url ?? ''] = ultimoCorpo.corpo;
       res.statusCode = valhallaStatus;
       res.setHeader('content-type', 'application/json');
+      const caminhada = RESPOSTAS_CAMINHADA[req.url ?? ''];
+      if (caminhada) {
+        res.end(JSON.stringify(caminhada(ultimoCorpo.corpo)));
+        return;
+      }
       res.end(
         JSON.stringify({
           trip: {
@@ -367,6 +412,74 @@ describe('rota', () => {
       await sem.close();
       process.env.VALHALLA_URL = valhallaUrl;
     }
+  });
+});
+
+describe('caminhabilidade (ADR 0014)', () => {
+  const q = '/api/caminhabilidade?lat=-19.95&lon=-43.95&raio=1';
+
+  it('ruas alcançadas com atributos do OSM, declividade, Censo e tempo a pé das unidades', async () => {
+    const r = await http().get(`${q}&ritmo=lento&cadeira=1`).expect(200);
+    // 1 km a 5,1 km/h = 11,8 min → 12 min, qualquer que seja o ritmo.
+    expect(r.body.tempoMaxS).toBe(720);
+    expect(r.body.criterios).toEqual({ ritmo: 'lento', calcada: false, iluminacao: false, cadeiraDeRodas: true });
+    expect(r.body.elevacao).toBe(true);
+
+    const [norte, leste] = r.body.trechos.features.map((f: any) => f.properties);
+    expect(norte).toMatchObject({ t0: 0, t1: 80, declClasse: 'ingreme', calcada: 'sem_info' });
+    expect(leste).toMatchObject({
+      t0: 80,
+      t1: 160,
+      m: 105,
+      declClasse: 'plana',
+      calcada: 'com_calcada',
+      superficie: 'pavimentada',
+      iluminacao: 'com',
+      lisura: 'boa',
+      nome: 'Rua Leste',
+    });
+
+    const { rede, declividade, osm, censo } = r.body.metricas;
+    expect(rede.extensaoM).toBe(216);
+    expect(rede.areaKm2).toBeGreaterThan(0.2);
+    expect(declividade.porClasse).toMatchObject({ ingreme: 111, plana: 105 });
+    expect(osm.calcada).toMatchObject({ com_calcada: 105, sem_info: 111 });
+    expect(osm.travessias).toEqual({ comFaixa: 1, semaforo: 0, semMarcacao: 0, semInfo: 0 });
+    expect(osm.guias).toEqual({ rebaixada: 1, alta: 0 });
+    expect(censo.cobertura).toBe(1);
+    expect(censo.setores).toBe(1);
+    expect(censo.itens.calcada.pct).toBeCloseTo(8 / 9);
+    expect(censo.itens.calcada.semInformacao).toBeCloseTo(0.1);
+    expect(censo.itens.obstaculo).toEqual({ pct: 0.25, semInformacao: null });
+    expect(censo.itens.rampa.pct).toBe(0.75);
+    expect(censo.arborizacao.comArvore).toBeCloseTo(0.9);
+
+    expect(r.body.unidades[0]).toEqual({ cnes: '1000001', tempoS: 60, distanciaM: 50 });
+    for (const u of r.body.unidades) expect(u.tempoS).toBeLessThanOrEqual(720);
+
+    // Critérios viram o perfil a pé do Valhalla; a origem só se prende a vias dentro do raio.
+    const perfil = { walking_speed: 3, type: 'wheelchair', max_grade: 8.33 };
+    expect(corpoPorUrl['/expansion'].costing_options.pedestrian).toEqual(perfil);
+    expect(corpoPorUrl['/expansion'].locations).toEqual([{ lat: -19.95, lon: -43.95, search_cutoff: 1000 }]);
+    expect(corpoPorUrl['/sources_to_targets'].costing_options.pedestrian).toEqual(perfil);
+  });
+
+  it('respostas comprimidas com gzip', async () => {
+    const r = await http().get(q).set('Accept-Encoding', 'gzip').expect(200);
+    expect(r.headers['content-encoding']).toBe('gzip');
+  });
+
+  it('422 sem rua a pé dentro do raio; 400 em parâmetro inválido', async () => {
+    expansaoVazia = true;
+    try {
+      const r = await http().get(q).expect(422);
+      expect(r.body.message).toMatch(/rua/i);
+    } finally {
+      expansaoVazia = false;
+    }
+    await http().get(`${q}&ritmo=voando`).expect(400);
+    await http().get('/api/caminhabilidade?lat=-19.95&lon=-43.95').expect(400);
+    await http().get(`${q}&cadeira=talvez`).expect(400);
   });
 });
 

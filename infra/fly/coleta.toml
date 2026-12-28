@@ -1,0 +1,7 @@
+# Coleta diária do mapa de sentimentos (ADR 0012/0013). Sem serviço HTTP: o deploy só constrói e
+# envia a imagem; a máquina agendada (--schedule daily) é criada/atualizada por infra/fly/deploy.sh coleta.
+# As variáveis não secretas (MASTODON_INSTANCIA, NRC_EMOLEX_URL) vão na máquina, em deploy.sh.
+# Segredos: DATABASE_URL (fly mpg attach), YOUTUBE_API_KEY, BLUESKY_HANDLE, BLUESKY_APP_PASSWORD,
+# MASTODON_TOKEN, REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET (rede sem credencial é pulada).
+app = 'webgissus-mg-coleta'
+primary_region = 'iad'

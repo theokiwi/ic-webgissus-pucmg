@@ -1,6 +1,6 @@
 # 0007 — Deploy gratuito: Vercel (site + API) e Neon (PostGIS), sem rotas desenhadas
 
-Status: Aceito. Substitui o [0006](0006-deploy.md) como deploy padrão; o compose com Caddy continua válido para quem tiver uma VPS.
+Status: Substituído por [0013](0013-deploy-fly.md) (Fly.io) em 2026-12-21. Substituía o [0006](0006-deploy.md) como deploy padrão; o compose com Caddy continua válido para quem tiver uma VPS.
 
 ## Contexto
 

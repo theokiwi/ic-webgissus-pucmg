@@ -93,6 +93,26 @@ describe('URL ↔ estado', () => {
       }
     });
 
+    it('camada a pé e critérios (ADR 0014): ida e volta, padrões omitidos', () => {
+      const url = '/perto?lat=-19.9191&lon=-43.9386&ape=1&ritmo=lento&calcada=1&luz=1&cadeira=1&cor=declividade';
+      expect(parseRota(url)).toMatchObject({
+        ape: true, ritmo: 'lento', calcada: true, luz: true, cadeira: true, corRuas: 'declividade',
+      });
+      expect(montarUrl(parseRota(url))).toBe(url);
+      expect(montarUrl(parseRota('/perto?lat=-19.9191&lon=-43.9386&ape=1&ritmo=normal&cor=tempo'))).toBe(
+        '/perto?lat=-19.9191&lon=-43.9386&ape=1',
+      );
+    });
+
+    it('critérios sem ape=1 ou inválidos voltam ao padrão', () => {
+      expect(parseRota('/perto?lat=-19.9&lon=-43.9&ritmo=lento&cadeira=1')).toMatchObject({
+        ape: false, ritmo: 'normal', cadeira: false,
+      });
+      expect(parseRota('/perto?lat=-19.9&lon=-43.9&ape=1&ritmo=corrida&cor=xyz')).toMatchObject({
+        ape: true, ritmo: 'normal', corRuas: 'tempo',
+      });
+    });
+
     it('guarda o nome do lugar buscado, só quando há ponto', () => {
       const url = '/perto?lat=-19.9372&lon=-43.9356&onde=Savassi%2C+Belo+Horizonte&cat=hospital';
       expect(parseRota(url)).toMatchObject({ onde: 'Savassi, Belo Horizonte', cat: 'hospital' });

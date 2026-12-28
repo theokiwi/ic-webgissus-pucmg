@@ -1,6 +1,7 @@
 import { Injectable, type PipeTransform } from '@nestjs/common';
 import {
   parseBusca,
+  parseCaminhabilidade,
   parseCategoria,
   parseDigitos,
   parseLugares,
@@ -8,6 +9,7 @@ import {
   parseProximos,
   parseRota,
   type BuscaParams,
+  type CaminhabilidadeParams,
   type ProximosParams,
   type RotaParams,
   type Texto,
@@ -69,5 +71,12 @@ export class RotaPipe implements PipeTransform<Record<string, Texto>, RotaParams
 export class PesquisaPipe implements PipeTransform<Record<string, Texto>, PesquisaParamsDTO> {
   transform(q: Record<string, Texto>) {
     return parsePesquisa(q);
+  }
+}
+
+@Injectable()
+export class CaminhabilidadePipe implements PipeTransform<Record<string, Texto>, CaminhabilidadeParams> {
+  transform(q: Record<string, Texto>) {
+    return parseCaminhabilidade(q);
   }
 }

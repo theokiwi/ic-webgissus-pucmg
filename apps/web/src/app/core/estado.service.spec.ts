@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { routes } from '../app.routes';
-import { EstadoService, MSG_ROTA_INDISPONIVEL } from './estado.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { EstadoService, mensagemDeErroCaminhada, MSG_ROTA_INDISPONIVEL } from './estado.service';
 
 describe('EstadoService', () => {
   let estado: EstadoService;
@@ -121,5 +122,52 @@ describe('EstadoService', () => {
     req.flush({ message: 'x' }, { status: 503, statusText: 'Service Unavailable' });
     await new Promise((r) => setTimeout(r));
     expect(estado.rotaCalculada.erro()).toBe(MSG_ROTA_INDISPONIVEL);
+  });
+
+  it('ruas a pé: consulta com os critérios da URL, colore os trechos e dá o tempo a pé por unidade', async () => {
+    await router.navigateByUrl('/perto?lat=-19.9191&lon=-43.9386&raio=1&ape=1&ritmo=lento&cadeira=1&cor=calcada');
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+    http.expectOne('/api/meta').flush({ rotas: true });
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+    http.match((r) => r.url !== '/api/caminhabilidade');
+    const req = http.expectOne((r) => r.url === '/api/caminhabilidade');
+    expect(req.request.params.toString()).toBe('lat=-19.9191&lon=-43.9386&raio=1&ritmo=lento&calcada=0&luz=0&cadeira=1');
+    req.flush({
+      tempoMaxS: 720,
+      trechos: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'LineString', coordinates: [[0, 0], [0, 1]] },
+            properties: { t0: 0, t1: 60, m: 80, decl: 1, declClasse: 'plana', calcada: 'sem_calcada', superficie: 'sem_info', iluminacao: 'sem_info', lisura: 'sem_info', nome: null },
+          },
+        ],
+      },
+      unidades: [{ cnes: '1', tempoS: 300, distanciaM: 400 }],
+    });
+    await new Promise((r) => setTimeout(r));
+    expect(estado.trechosNoMapa()).toEqual([{ coords: [[0, 0], [0, 1]], cor: '#d95f02' }]);
+    expect(estado.temposAPe().get('1')).toBe(300);
+  });
+
+  it('sem a camada a pé (ape) não consulta a caminhabilidade', async () => {
+    await router.navigateByUrl('/perto?lat=-19.9191&lon=-43.9386&ritmo=lento');
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+    http.expectOne('/api/meta').flush({ rotas: true });
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+    http.expectNone((r) => r.url === '/api/caminhabilidade');
+    expect(estado.trechosNoMapa()).toBeNull();
+  });
+
+  it('mensagens das ruas a pé: 422 = sem rua no raio; 503 = indisponível', () => {
+    const erro = (status: number) => new HttpErrorResponse({ status });
+    expect(mensagemDeErroCaminhada(erro(422))).toMatch(/Não há rua/);
+    expect(mensagemDeErroCaminhada(erro(503))).toMatch(/indisponível/);
+    expect(mensagemDeErroCaminhada(erro(0))).toMatch(/indisponível/);
   });
 });

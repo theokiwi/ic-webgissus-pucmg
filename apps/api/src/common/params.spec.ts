@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   parseBusca,
+  parseCaminhabilidade,
   parseCategoria,
   parseDigitos,
   parseLugares,
@@ -124,5 +125,37 @@ describe('parsePesquisa', () => {
     { ...ok, macro: '31' },
   ])('rejeita %j', (q) => {
     expect(() => parsePesquisa(q)).toThrow(BadRequestException);
+  });
+});
+describe('parseCaminhabilidade', () => {
+  const base = { lat: '-19.92', lon: '-43.94', raio: '1' };
+
+  it('padrão: ritmo normal, sem preferências', () => {
+    expect(parseCaminhabilidade(base)).toEqual({
+      lat: -19.92,
+      lon: -43.94,
+      raioKm: 1,
+      criterios: { ritmo: 'normal', calcada: false, iluminacao: false, cadeiraDeRodas: false },
+    });
+  });
+
+  it('lê ritmo e as três opções 0/1', () => {
+    expect(parseCaminhabilidade({ ...base, ritmo: 'lento', calcada: '1', luz: '1', cadeira: '1' }).criterios).toEqual({
+      ritmo: 'lento',
+      calcada: true,
+      iluminacao: true,
+      cadeiraDeRodas: true,
+    });
+  });
+
+  it.each([
+    { raio: undefined },
+    { raio: '0' },
+    { raio: '101' },
+    { ritmo: 'corrida' },
+    { calcada: 'sim' },
+    { lat: '0' },
+  ])('rejeita %j', (extra) => {
+    expect(() => parseCaminhabilidade({ ...base, ...extra })).toThrow(BadRequestException);
   });
 });

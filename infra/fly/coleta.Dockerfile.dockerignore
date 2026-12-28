@@ -1,0 +1,11 @@
+# Ignore do build da coleta na Fly (<Dockerfile>.dockerignore, lido pelo BuildKit): só o necessário.
+*
+!pipelines
+pipelines/spike
+pipelines/tests
+**/__pycache__
+!packages/domain
+packages/domain/node_modules
+packages/domain/dist
+!infra/db
+!infra/fly/coleta-entrada.sh

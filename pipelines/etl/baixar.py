@@ -30,6 +30,10 @@ SIDRA_ARQ = "censo2022_municipios_mg.json"
 SETORES_MALHA_URL = f"{GEOFTP}/malhas_de_setores_censitarios__divisoes_intramunicipais/censo_2022/setores/shp/UF/MG_setores_CD2022.zip"
 SETORES_BASICO_URL = f"{IBGE_FTP}/Agregados_por_Setores_Censitarios/Agregados_por_Setor_csv/Agregados_por_setores_basico_BR_20260520.zip"
 MALHA_MUN_URL = f"{GEOFTP}/malhas_municipais/municipio_2024/UFs/MG/MG_Municipios_2024.zip"
+# Entorno dos Domicílios (Censo 2022), faces de quadra por setor: caminhabilidade (ADR 0014).
+ENTORNO_FACES_ARQ = "Agregados_por_setores_entorno_faces_BR.zip"
+ENTORNO_FACES_URL = (f"{IBGE_FTP}/Agregados_por_Setores_Censitarios_Caracteristicas_urbanisticas_do_entorno_dos_domicilios/"
+                     f"Agregados_por_Setor_csv/{ENTORNO_FACES_ARQ}")
 
 
 def fontes(comp: str) -> dict[str, tuple[str, Path | None]]:
@@ -43,6 +47,7 @@ def fontes(comp: str) -> dict[str, tuple[str, Path | None]]:
         "ibge_censo2022_municipios": (SIDRA_URL, RAW / "ibge" / SIDRA_ARQ),
         "ibge_setores_malha": (SETORES_MALHA_URL, RAW / "ibge" / "MG_setores_CD2022.zip"),
         "ibge_setores_basico": (SETORES_BASICO_URL, RAW / "ibge" / "Agregados_por_setores_basico_BR_20260520.zip"),
+        "ibge_entorno_faces": (ENTORNO_FACES_URL, RAW / "ibge" / ENTORNO_FACES_ARQ),
     }
 
 

@@ -1,7 +1,8 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, linkedSignal, PLATFORM_ID, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import type { BBox, CategoriaSlug, FiltroRede, LugarDTO, MacrorregiaoDTO, ModoRota, MunicipioResumoDTO, ProximoDTO } from '@webgissus/domain';
+import type { BBox, CategoriaSlug, FiltroRede, LugarDTO, MacrorregiaoDTO, ModoRota, MunicipioResumoDTO, ProximoDTO, Ritmo } from '@webgissus/domain';
+import { corDoTrecho, type CorRuas, type TrechoNoMapa } from './caminhada';
 import { normalizar } from '../shared/formatadores';
 import { ApiService } from './api.service';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -43,6 +44,17 @@ export const MSG_ROTA_INDISPONIVEL =
 
 export function mensagemDeErroRota(e: unknown): string {
   if (e instanceof HttpErrorResponse && (e.status === 503 || e.status === 504 || e.status === 0)) return MSG_ROTA_INDISPONIVEL;
+  return mensagemDeErro(e);
+}
+
+/** Mensagem das ruas a pé: 422 = nenhuma via a pé dentro do raio; 503 = Valhalla fora do ar. */
+export function mensagemDeErroCaminhada(e: unknown): string {
+  if (e instanceof HttpErrorResponse && e.status === 422) {
+    return 'Não há rua ou caminho a pé dentro do raio a partir deste ponto. Escolha um ponto mais perto de uma rua ou aumente o raio.';
+  }
+  if (e instanceof HttpErrorResponse && (e.status === 503 || e.status === 504 || e.status === 0)) {
+    return 'O cálculo das ruas a pé está indisponível no momento. A lista e o raio continuam valendo.';
+  }
   return mensagemDeErro(e);
 }
 
@@ -165,6 +177,40 @@ export class EstadoService {
     { equal: iguais },
   );
   readonly rotaCalculada = carregar(this.chaveRota, (k) => this.api.rota(k.de, k.para, k.modo), mensagemDeErroRota);
+
+  // --- ruas a pé a partir do ponto de "perto" (ADR 0014) ---
+  private readonly chaveCaminhada = computed(
+    () => {
+      const r = this.rota();
+      if (!this.navegador || !this.rotasDisponiveis() || r.visao !== 'perto' || !r.ponto || !r.ape) return null;
+      return {
+        ...r.ponto,
+        raio: r.raio,
+        criterios: { ritmo: r.ritmo, calcada: r.calcada, iluminacao: r.luz, cadeiraDeRodas: r.cadeira },
+        tentativa: this.tentativa(),
+      };
+    },
+    { equal: iguais },
+  );
+  readonly caminhada = carregar(
+    this.chaveCaminhada,
+    (k) => this.api.caminhabilidade(k.lat, k.lon, k.raio, k.criterios),
+    mensagemDeErroCaminhada,
+  );
+
+  /** Tempo a pé pela rede (s) das unidades alcançáveis, por CNES; vazio sem a camada a pé. */
+  readonly temposAPe = computed(() => new Map((this.caminhada.dado()?.unidades ?? []).map((u) => [u.cnes, u.tempoS])));
+
+  /** Ruas alcançáveis já com a cor do modo escolhido; null sem a camada a pé. */
+  readonly trechosNoMapa = computed<TrechoNoMapa[] | null>(() => {
+    const d = this.caminhada.dado();
+    if (!d) return null;
+    const modo = this.rota().corRuas;
+    return d.trechos.features.map((f) => ({
+      coords: f.geometry.coordinates as [number, number][],
+      cor: corDoTrecho(f.properties, modo, d.tempoMaxS),
+    }));
+  });
 
   // --- derivados ---
   readonly tema = computed(() => this.rota().tema);
@@ -433,6 +479,24 @@ export class EstadoService {
     const idx = RAIOS_KM.indexOf(this.rota().raio);
     const proximo = idx >= 0 && idx < RAIOS_KM.length - 1 ? RAIOS_KM[idx + 1] : 100;
     this.ir({ raio: proximo }, true);
+  }
+
+  // --- ruas a pé ---
+
+  definirCaminhada(ape: boolean): void {
+    this.ir({ ape }, true);
+  }
+
+  definirRitmo(ritmo: Ritmo): void {
+    this.ir({ ritmo }, true);
+  }
+
+  alternarCriterio(c: 'calcada' | 'luz' | 'cadeira'): void {
+    this.ir({ [c]: !this.rota()[c] }, true);
+  }
+
+  definirCorRuas(corRuas: CorRuas): void {
+    this.ir({ corRuas }, true);
   }
 
   escolherNoMapa(para: 'perto' | 'rota'): void {

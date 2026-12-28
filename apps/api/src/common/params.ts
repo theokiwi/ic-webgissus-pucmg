@@ -1,5 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
-import type { CategoriaSlug, IndicadorMunicipal, ModoRota, PesquisaParamsDTO } from '@webgissus/domain';
+import { ehRitmo, LISTA_RITMOS } from '@webgissus/domain';
+import type {
+  CategoriaSlug,
+  CriteriosCaminhada,
+  IndicadorMunicipal,
+  ModoRota,
+  PesquisaParamsDTO,
+} from '@webgissus/domain';
 import { ehCategoria } from './categorias.js';
 
 /** Envelope generoso de Minas Gerais. */
@@ -183,5 +190,40 @@ export function parsePesquisa(q: Record<string, Texto>): PesquisaParamsDTO {
     ...faixa,
     macro: parseDigitosOpcional(q.macro, 4, 'macro'),
     regiao: parseDigitosOpcional(q.regiao, 5, 'regiao'),
+  };
+}
+
+export const RAIO_CAMINHADA_KM = { max: 100 } as const;
+
+export interface CaminhabilidadeParams extends Coordenada {
+  /** Raio do "Perto de mim" (km): define o tempo máximo da caminhada (ADR 0014). */
+  raioKm: number;
+  criterios: CriteriosCaminhada;
+}
+
+function parseBooleano01(valor: Texto, nome: string): boolean {
+  if (valor === undefined || valor === '' || valor === '0') return false;
+  if (valor === '1') return true;
+  throw new BadRequestException(`${nome} deve ser 0 ou 1`);
+}
+
+/** GET /api/caminhabilidade (ADR 0014). */
+export function parseCaminhabilidade(q: Record<string, Texto>): CaminhabilidadeParams {
+  const coord = validarCoordenada(parseNumero(q.lat, 'lat'), parseNumero(q.lon, 'lon'), 'lat/lon');
+  const raioKm = parseNumero(q.raio, 'raio');
+  if (raioKm <= 0 || raioKm > RAIO_CAMINHADA_KM.max) {
+    throw new BadRequestException(`raio deve ser maior que 0 e no máximo ${RAIO_CAMINHADA_KM.max} km`);
+  }
+  const ritmo = q.ritmo === undefined || q.ritmo === '' ? 'normal' : q.ritmo;
+  if (!ehRitmo(ritmo)) throw new BadRequestException(`ritmo deve ser um de: ${LISTA_RITMOS.join(', ')}`);
+  return {
+    ...coord,
+    raioKm,
+    criterios: {
+      ritmo,
+      calcada: parseBooleano01(q.calcada, 'calcada'),
+      iluminacao: parseBooleano01(q.luz, 'luz'),
+      cadeiraDeRodas: parseBooleano01(q.cadeira, 'cadeira'),
+    },
   };
 }

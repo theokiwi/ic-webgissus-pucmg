@@ -1,6 +1,7 @@
 import { CATEGORIAS, type BBox } from '@webgissus/domain';
 import { distanciaDoZoom, enquadramento, metrosPorPixel, zoomDaDistancia } from '../../core/camera';
 import { TILES_OSM } from '../../core/camadas-osm';
+import type { TrechoNoMapa } from '../../core/caminhada';
 import { circuloGeoJSON, type PontoFeature } from '../../core/geojson';
 import type { CamadasOsm } from '../../core/preferencias-mapa.service';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
@@ -77,6 +78,8 @@ export class Mapa3dController implements ControladorMapa {
   private estab!: CesiumNS.CustomDataSource;
   private perto!: CesiumNS.CustomDataSource;
   private extras!: CesiumNS.CustomDataSource;
+  /** Ruas a pé: um único primitivo no chão, uma instância (com cor própria) por trecho. */
+  private caminhada: CesiumNS.GroundPolylinePrimitive | null = null;
   private readonly posicoes = new Map<string, [number, number]>();
   private selecionado: string | null = null;
 
@@ -935,6 +938,32 @@ export class Mapa3dController implements ControladorMapa {
       this.fecharPopup();
       this.dica.hidden = true;
     }
+  }
+
+  definirCaminhada(trechos: readonly TrechoNoMapa[] | null): void {
+    const C = this.C;
+    if (this.caminhada) {
+      this.viewer.scene.groundPrimitives.remove(this.caminhada); // remove também destrói
+      this.caminhada = null;
+    }
+    const validos = (trechos ?? []).filter((t) => t.coords.length > 1);
+    if (validos.length) {
+      // Milhares de entidades com clampToGround travariam a cena; um primitivo em lote aguenta.
+      this.caminhada = this.viewer.scene.groundPrimitives.add(
+        new C.GroundPolylinePrimitive({
+          geometryInstances: validos.map(
+            (t) =>
+              new C.GeometryInstance({
+                geometry: new C.GroundPolylineGeometry({ positions: C.Cartesian3.fromDegreesArray(t.coords.flat()), width: 4 }),
+                attributes: { color: C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString(t.cor)) },
+              }),
+          ),
+          appearance: new C.PolylineColorAppearance(),
+          classificationType: C.ClassificationType.BOTH,
+        }),
+      );
+    }
+    this.render();
   }
 
   definirRota(coordenadas: [number, number][] | null): void {
