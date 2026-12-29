@@ -1,9 +1,9 @@
 import { type EstabelecimentoDTO, type MunicipioDTO } from '@webgissus/domain';
 import { decimal, numero } from '../shared/formatadores';
 
-export const NOME_SITE = 'WebGIS SUS-MG';
+export const NOME_SITE = 'Saúde MG';
 export const DESCRICAO_PADRAO =
-  'Mapa dos estabelecimentos de saúde acessíveis gratuitamente pelo SUS em Minas Gerais: UBS, UPAs, hospitais e mais, com horários, rotas e indicadores por município.';
+  'Mapa dos estabelecimentos de saúde com atendimento gratuito em Minas Gerais: UBS, UPAs, hospitais e mais, com horários, rotas e indicadores por município.';
 
 export interface Metas {
   titulo: string;
@@ -50,7 +50,7 @@ export function caminhoCanonico(r: RotaSeo): string {
 const sufixo = (t: string) => `${t} | ${NOME_SITE}`;
 
 export const METAS_MG: Metas = {
-  titulo: `${NOME_SITE} — Saúde gratuita pelo SUS em Minas Gerais`,
+  titulo: `${NOME_SITE} — Unidades de saúde gratuitas em Minas Gerais`,
   descricao: DESCRICAO_PADRAO,
   tipo: 'website',
 };
@@ -64,13 +64,13 @@ export const METAS_ESTATICAS: Record<'sentimentos' | 'sobre' | 'privacidade' | '
   sobre: {
     titulo: sufixo('Sobre o projeto'),
     descricao:
-      'O que é o WebGIS SUS-MG, de onde vêm os dados (CNES/DATASUS, IBGE, OpenStreetMap), como os estabelecimentos foram selecionados e quais são as limitações.',
+      'O que é o Saúde MG, de onde vêm os dados (CNES/DATASUS, IBGE, OpenStreetMap), como os estabelecimentos foram selecionados e quais são as limitações.',
     tipo: 'website',
   },
   privacidade: {
     titulo: sufixo('Privacidade'),
     descricao:
-      'Como o WebGIS SUS-MG trata a sua localização e os seus dados: sem cadastro, sem cookies de rastreamento e sem armazenar a posição.',
+      'Como o Saúde MG trata a sua localização e os seus dados: sem cadastro, sem cookies de rastreamento e sem armazenar a posição.',
     tipo: 'website',
   },
   perto: {

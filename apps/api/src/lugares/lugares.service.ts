@@ -7,7 +7,7 @@ import { converterRespostaPhoton, montarUrlPhoton } from './photon.js';
 export const GEOCODER_URL_PADRAO = 'https://photon.komoot.io';
 export const TIMEOUT_GEOCODER_MS = 5_000;
 /** Identifica o projeto ao serviço público (política de uso do Photon/OSM), sem dados de pessoas. */
-export const USER_AGENT = 'WebGIS-SUS-MG/1.0 (projeto de pesquisa)';
+export const USER_AGENT = 'Saude-MG/1.0 (projeto de pesquisa)';
 
 /**
  * Busca bairros e endereços no Photon (geocodificador do OpenStreetMap). A chamada sai do

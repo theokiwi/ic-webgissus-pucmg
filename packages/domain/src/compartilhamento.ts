@@ -53,7 +53,7 @@ function partes(ctx: ContextoCompartilhamento): Partes {
       return {
         frase: 'Mapa dos estabelecimentos de saúde que atendem pelo SUS em Minas Gerais.',
         detalhe: 'UBS, UPAs, hospitais e outros serviços gratuitos, com horários e rotas.',
-        assunto: 'WebGIS SUS-MG: saúde gratuita pelo SUS em Minas Gerais',
+        assunto: 'Saúde MG: unidades de saúde gratuitas em Minas Gerais',
         curto: 'Mapa dos estabelecimentos de saúde do SUS em Minas Gerais.',
       };
     case 'municipio': {
@@ -105,14 +105,14 @@ export function mensagemCompartilhamento(rede: Rede, ctx: ContextoCompartilhamen
     case 'telegram':
       return { assunto, texto: `🏥 ${p.frase}\n\n${p.detalhe}` };
     case 'x': {
-      const hashtags = '#SUS #MinasGerais';
+      const hashtags = '#SaúdeMG #MinasGerais';
       return { assunto, texto: `${cortar(p.curto, MAX_TEXTO_X - hashtags.length - 1)} ${hashtags}` };
     }
     case 'email':
       return {
         assunto,
         texto:
-          `Olá,\n\nCompartilho com você uma consulta do WebGIS SUS-MG, mapa dos serviços de saúde ` +
+          `Olá,\n\nCompartilho com você uma consulta do Saúde MG, mapa dos serviços de saúde ` +
           `acessíveis gratuitamente pelo SUS em Minas Gerais.\n\n${p.frase} ${p.detalhe}\n\nAtenciosamente,`,
       };
     case 'nativo':

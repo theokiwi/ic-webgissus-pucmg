@@ -18,7 +18,7 @@ import {
   type RotaSeo,
 } from './seo';
 
-const IMAGEM_ALT = 'WebGIS SUS-MG: saúde gratuita pelo SUS em Minas Gerais';
+const IMAGEM_ALT = 'Saúde MG: unidades de saúde gratuitas em Minas Gerais';
 
 /**
  * Título, descrição, Open Graph, Twitter Card e canonical de cada rota.

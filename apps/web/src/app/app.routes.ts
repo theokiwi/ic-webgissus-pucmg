@@ -22,17 +22,17 @@ export const routes: Routes = [
   ...atalhos,
   {
     path: 'sobre',
-    title: 'Sobre o projeto | WebGIS SUS-MG',
+    title: 'Sobre o projeto | Saúde MG',
     loadComponent: () => import('./features/paginas/sobre.component').then((m) => m.SobreComponent),
   },
   {
     path: 'sentimentos',
-    title: 'Mapa de sentimentos | WebGIS SUS-MG',
+    title: 'Mapa de sentimentos | Saúde MG',
     loadComponent: () => import('./features/sentimentos/sentimentos.component').then((m) => m.SentimentosComponent),
   },
   {
     path: 'privacidade',
-    title: 'Privacidade | WebGIS SUS-MG',
+    title: 'Privacidade | Saúde MG',
     loadComponent: () => import('./features/paginas/privacidade.component').then((m) => m.PrivacidadeComponent),
   },
   { path: '**', redirectTo: '' },

@@ -1,10 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d47a1"/><stop offset="1" stop-color="#1565c0"/></linearGradient></defs>
-  <rect width="512" height="512" rx="102.4" fill="url(#g)"/>
-  <g transform="translate(256 235.52)">
-  <g>
-    <path d="M0 174.08 C -34.816 107.92960000000001 -135.78240000000002 17.408 -135.78240000000002 -55.705600000000004 A 135.78240000000002 135.78240000000002 0 1 1 135.78240000000002 -55.705600000000004 C 135.78240000000002 17.408 34.816 107.92960000000001 0 174.08 Z" fill="#fff"/>
-    <rect x="-17.408" y="-104.44800000000001" width="34.816" height="97.48480000000002" rx="6.9632000000000005" fill="#2e7d32"/>
-    <rect x="-48.74240000000001" y="-73.1136" width="97.48480000000002" height="34.816" rx="6.9632000000000005" fill="#2e7d32"/>
-  </g></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="7" fill="#7ff0d3"/>
+  <g transform="translate(16 16) scale(1) translate(-16 -16)">
+    <path d="M16 27C10 21 4.5 16.8 4.5 11.6 4.5 7.9 7.3 5.4 10.4 5.4 12.8 5.4 14.9 6.7 16 8.8 17.1 6.7 19.2 5.4 21.6 5.4 24.7 5.4 27.5 7.9 27.5 11.6 27.5 16.8 22 21 16 27Z" fill="#0d2034"/>
+    <path d="M16 9.8v9.4M11.3 14.5h9.4" stroke="#7ff0d3" stroke-width="3"/>
+  </g>
 </svg>

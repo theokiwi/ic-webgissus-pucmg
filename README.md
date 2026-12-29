@@ -1,6 +1,6 @@
-# ic-webgissus-pucmg
+# Saúde MG
 
-WebGIS dos estabelecimentos de saúde acessíveis pelo SUS em Minas Gerais — projeto de Iniciação Científica (FAPEMIG).
+Mapa dos estabelecimentos de saúde acessíveis pelo SUS em Minas Gerais — projeto de Iniciação Científica (FAPEMIG).
 
 - Arquitetura e decisões: [docs/adr/](docs/adr/)
 - Exploração dos dados do CNES: [docs/spike/](docs/spike/)

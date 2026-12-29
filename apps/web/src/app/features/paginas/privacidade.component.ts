@@ -10,7 +10,7 @@ import { PaginaComponent } from '../../shared/pagina.component';
     <app-pagina>
       <article class="texto">
         <h1>Privacidade</h1>
-        <p class="muted">Como o WebGIS SUS-MG trata os seus dados, em linha com a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+        <p class="muted">Como o Saúde MG trata os seus dados, em linha com a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
 
         <h2>Sua localização</h2>
         <p>

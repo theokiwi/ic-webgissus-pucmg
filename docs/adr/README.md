@@ -19,3 +19,4 @@ Uma decisão por arquivo: contexto, decisão, consequências. Decisão nova que 
 | [0013](0013-deploy-fly.md) | Deploy na Fly.io (iad): site, API, PostGIS, Valhalla e coleta diária | Aceito |
 | [0014](0014-caminhabilidade.md) | Caminhabilidade no "Perto de mim": ruas a pé pela rede (Valhalla), declividade SRTM, Entorno do Censo 2022 e tags OSM | Aceito |
 | [0015](0015-redesenho-da-interface.md) | Redesenho da interface: mapa em tela cheia, barra e ferramentas flutuantes, controles deslizantes | Aceito |
+| [0016](0016-nome-saude-mg.md) | Nome público "Saúde MG", sem associação da marca ao SUS, e ícone próprio | Aceito |

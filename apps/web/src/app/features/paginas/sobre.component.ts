@@ -24,8 +24,8 @@ const ATALHOS = [
     <app-pagina>
       <section class="hero" aria-labelledby="t-hero">
         <div class="in">
-          <p class="kicker">Saúde gratuita pelo SUS · Minas Gerais</p>
-          <h1 id="t-hero">Onde ser atendido pelo SUS, perto de você</h1>
+          <p class="kicker">Saúde MG · Minas Gerais</p>
+          <h1 id="t-hero">Onde ser atendido de graça, perto de você</h1>
           <p class="lead">
             Mapa dos estabelecimentos de saúde que atendem gratuitamente pelo SUS em Minas Gerais, com indicadores por
             município, horários, rotas e a opção de compartilhar o que você encontrou.
@@ -50,7 +50,7 @@ const ATALHOS = [
         <section aria-labelledby="t-oque">
           <h2 id="t-oque">O que é</h2>
           <p>
-            O WebGIS SUS-MG reúne em um só mapa os serviços de saúde que o cidadão pode procurar sem pagar nada, pelo
+            O Saúde MG reúne em um só mapa os serviços de saúde que o cidadão pode procurar sem pagar nada, pelo
             Sistema Único de Saúde: unidades básicas, UPAs e pronto-socorros, hospitais, laboratórios, centros de saúde
             mental (CAPS), farmácias, vacinação, hemocentros e academias da saúde. Funciona no computador e no celular e
             pode ser instalado como aplicativo (PWA) a partir do navegador.

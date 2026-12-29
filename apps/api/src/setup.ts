@@ -46,7 +46,7 @@ export function configurarApp(app: NestExpressApplication, opcoes: OpcoesApp = {
   const doc = SwaggerModule.createDocument(
     app,
     new DocumentBuilder()
-      .setTitle('WebGIS SUS-MG')
+      .setTitle('Saúde MG')
       .setDescription('API dos estabelecimentos de saúde do SUS em Minas Gerais')
       .setVersion('0.1')
       .build(),

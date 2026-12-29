@@ -18,10 +18,10 @@ const ITENS: readonly { id: ItemBarra; rotulo: string; curto: string; href: stri
     <a class="hud marca" href="/" (click)="ir($event, 'buscar', '/')">
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
         <rect width="32" height="32" rx="10" fill="#7ff0d3" />
-        <path d="M16 26Q5 16 8 10C11 4 21 4 24 10Q27 16 16 26" fill="#0d2034" />
-        <path d="M16 9v10M11 14h10" stroke="#7ff0d3" stroke-width="3" />
+        <path d="M16 27C10 21 4.5 16.8 4.5 11.6 4.5 7.9 7.3 5.4 10.4 5.4 12.8 5.4 14.9 6.7 16 8.8 17.1 6.7 19.2 5.4 21.6 5.4 24.7 5.4 27.5 7.9 27.5 11.6 27.5 16.8 22 21 16 27Z" fill="#0d2034" />
+        <path d="M16 9.8v9.4M11.3 14.5h9.4" stroke="#7ff0d3" stroke-width="3" />
       </svg>
-      WebGIS SUS · MG
+      Saúde MG
     </a>
     <nav class="hud secoes" aria-label="Seções">
       @for (i of itens; track i.id) {
