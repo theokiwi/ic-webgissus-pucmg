@@ -16,6 +16,7 @@ import type {
   Vista,
 } from '../mapa/controlador';
 import { conteudoPopupMunicipio, conteudoPopupSetor } from '../mapa/mapa-controller';
+import { AlturasRelevo } from './alturas';
 import { carregarCesium, ehMovel, type Cesium, type CesiumNS } from './cesium';
 import * as desenho from './desenho';
 import * as icones from './icones';
@@ -53,6 +54,12 @@ const ALTURA_OSM = 12_000;
 const ALTURA_MASCARA = 3_000_000;
 /** Altitude média de MG, usada enquanto o relevo do alvo ainda não carregou. */
 const ALTITUDE_PADRAO = 750;
+/** Abaixo desta altura (m) da câmera vale baixar o relevo fino em volta dela. */
+const ALTURA_RELEVO_FINO = 30_000;
+/** Lado de um tile do relevo fino, em graus. */
+const PASSO_RELEVO = 180 / 2 ** 12;
+/** Folga (m) da câmera acima do chão com os prédios do Google: a altura do relevo não conta os telhados. */
+const FOLGA_PREDIOS = 30;
 const INCLINACAO_PADRAO = 55;
 const CORES = new Map<string, string>(CATEGORIAS.map((c) => [c.slug, c.cor]));
 const SVG_PERTO =
@@ -87,6 +94,14 @@ export class Mapa3dController implements ControladorMapa {
   private opcoes!: Opcoes3d;
   /** O relevo atual tem normais (só pedidas com a luz do sol ligada). */
   private relevoComNormais = false;
+  private provedorRelevo!: Promise<CesiumNS.TerrainProvider>;
+  private readonly alturas = new AlturasRelevo(async ({ nivel, x, y }) => {
+    const provedor = await this.provedorRelevo;
+    const dados = await provedor.requestTileGeometry(x, y, nivel);
+    if (!dados) throw new Error('Relevo indisponível');
+    const area = provedor.tilingScheme.tileXYToRectangle(x, y, nivel);
+    return (lon, lat) => dados.interpolateHeight(area, this.C.Math.toRadians(lon), this.C.Math.toRadians(lat));
+  });
   private tema: { prop: string; quebras: readonly number[]; cores: readonly string[] } | null = null;
   private emMunicipio = false;
   private emPerto = false;
@@ -354,7 +369,9 @@ export class Mapa3dController implements ControladorMapa {
 
   /** As normais só servem à luz do sol e pesam em cada tile; a máscara d'água (brilho do mar) não faz falta em Minas. */
   private relevo(comNormais: boolean): CesiumNS.Terrain {
-    return this.C.Terrain.fromWorldTerrain({ requestVertexNormals: comNormais, requestWaterMask: false });
+    const relevo = this.C.Terrain.fromWorldTerrain({ requestVertexNormals: comNormais, requestWaterMask: false });
+    this.provedorRelevo = new Promise((ok) => relevo.readyEvent.addEventListener(ok));
+    return relevo;
   }
 
   definir3d(o: Opcoes3d | null): void {
@@ -368,6 +385,7 @@ export class Mapa3dController implements ControladorMapa {
       this.viewer.scene.setTerrain(this.relevo(true));
     }
     this.viewer.scene.verticalExaggeration = o.exagero;
+    if (anterior.exagero !== o.exagero) this.assentarPinos();
     this.aplicarLuz();
     void this.atualizarPredios();
     this.render();
@@ -400,6 +418,8 @@ export class Mapa3dController implements ControladorMapa {
             { maximumScreenSpaceError: this.movel ? 24 : 16, cacheBytes: (this.movel ? 128 : 256) * 1024 * 1024 },
           );
           if (this.destruido) return;
+          // A câmera pergunta a altura do chão a cada quadro, e a conta original lê a malha de volta da GPU.
+          this.google.getHeight = (c) => this.alturaDoChao(C.Math.toDegrees(c.longitude), C.Math.toDegrees(c.latitude)) + FOLGA_PREDIOS;
           this.viewer.scene.primitives.add(this.google);
           this.google.allTilesLoaded.addEventListener(() => this.alternarGlobo());
         } catch {
@@ -486,6 +506,7 @@ export class Mapa3dController implements ControladorMapa {
       this.agendado = false;
       if (this.destruido) return;
       this.acoes.zoomMudou(this.zoomAtual());
+      this.pedirRelevoFino();
       this.alternarGlobo();
       const mascara = this.camadas.get('mascara');
       if (mascara) mascara.show = this.viewer.camera.positionCartographic.height < ALTURA_MASCARA;
@@ -658,17 +679,33 @@ export class Mapa3dController implements ControladorMapa {
     const canvas = this.viewer.scene.canvas;
     const meio = new C.Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2);
     const s = this.viewer.scene;
-    let p: CesiumNS.Cartesian3 | undefined;
-    if (s.globe.show) {
-      const raio = s.camera.getPickRay(meio);
-      p = raio ? s.globe.pick(raio, s) : undefined;
-    } else if (s.pickPositionSupported) {
-      p = s.pickPosition(meio);
-    }
-    p ??= s.camera.pickEllipsoid(meio);
+    const raio = s.camera.getPickRay(meio);
+    const p = raio && (s.globe.show ? s.globe.pick(raio, s) : this.raioNoRelevo(raio));
     if (p) return p;
+    const elipsoide = s.camera.pickEllipsoid(meio);
+    if (elipsoide) return elipsoide;
     const c = s.camera.positionCartographic;
     return C.Cartesian3.fromRadians(c.longitude, c.latitude, 0);
+  }
+
+  /**
+   * Onde o raio encontra o chão, sem o globo na cena: cruza o raio com a Terra elevada à altura do relevo e
+   * repete com a altura do ponto achado, que converge em poucas voltas.
+   */
+  private raioNoRelevo(raio: CesiumNS.Ray): CesiumNS.Cartesian3 | undefined {
+    const C = this.C;
+    const { x, y, z } = C.Ellipsoid.WGS84.radii;
+    const camera = this.viewer.camera.positionCartographic;
+    let ponto: CesiumNS.Cartesian3 | undefined;
+    let c = camera;
+    for (let i = 0; i < 4; i++) {
+      const h = Math.min(this.alturaDoChao(C.Math.toDegrees(c.longitude), C.Math.toDegrees(c.latitude)), camera.height - 1);
+      const corte = C.IntersectionTests.rayEllipsoid(raio, new C.Ellipsoid(x + h, y + h, z + h));
+      if (!corte) break;
+      ponto = C.Ray.getPoint(raio, corte.start);
+      c = C.Cartographic.fromCartesian(ponto);
+    }
+    return ponto;
   }
 
   private distanciaAtual(): number {
@@ -676,20 +713,71 @@ export class Mapa3dController implements ControladorMapa {
   }
 
   private zoomAtual(): number {
-    const c = this.C.Cartographic.fromCartesian(this.centroNoChao());
+    const centro = this.centroNoChao();
+    const c = this.C.Cartographic.fromCartesian(centro);
     const lat = c ? this.C.Math.toDegrees(c.latitude) : -19;
-    return zoomDaDistancia(this.distanciaAtual(), lat, this.alturaTela, this.fovy);
+    return zoomDaDistancia(this.C.Cartesian3.distance(this.viewer.camera.positionWC, centro), lat, this.alturaTela, this.fovy);
   }
 
+  /** Altura do chão como aparece na cena, já com o exagero do relevo. */
   private alturaDoChao(lon: number, lat: number): number {
-    const h = this.viewer.scene.globe.getHeight(this.C.Cartographic.fromDegrees(lon, lat));
-    return h ?? (lon > -52 && lon < -39 && lat > -23.5 && lat < -14 ? ALTITUDE_PADRAO : 0);
+    const { globe, verticalExaggeration } = this.viewer.scene;
+    const h = this.alturas.em(lon, lat);
+    if (h !== null) return h * verticalExaggeration;
+    // O globo já devolve a altura exagerada; escondido, ele guarda valores velhos.
+    const doGlobo = globe.show ? globe.getHeight(this.C.Cartographic.fromDegrees(lon, lat)) : undefined;
+    return doGlobo ?? (lon > -52 && lon < -39 && lat > -23.5 && lat < -14 ? ALTITUDE_PADRAO * verticalExaggeration : 0);
+  }
+
+  private noChao(lon: number, lat: number): CesiumNS.Cartesian3 {
+    return this.C.Cartesian3.fromDegrees(lon, lat, this.alturaDoChao(lon, lat));
+  }
+
+  private pedirAlturas(pontos: readonly (readonly [number, number])[]): void {
+    if (!pontos.length) return;
+    void this.alturas.garantir(pontos).then((novas) => {
+      if (novas && !this.destruido) this.assentarPinos();
+    });
+  }
+
+  /** Relevo fino embaixo da câmera e em volta do ponto que ela olha. */
+  private pedirRelevoFino(): void {
+    const C = this.C;
+    const camera = this.viewer.camera.positionCartographic;
+    if (camera.height > ALTURA_RELEVO_FINO) return;
+    const centro = C.Cartographic.fromCartesian(this.centroNoChao());
+    const pontos: [number, number][] = [[C.Math.toDegrees(camera.longitude), C.Math.toDegrees(camera.latitude)]];
+    for (const dx of [-1, 0, 1]) {
+      for (const dy of [-1, 0, 1]) {
+        pontos.push([C.Math.toDegrees(centro.longitude) + dx * PASSO_RELEVO, C.Math.toDegrees(centro.latitude) + dy * PASSO_RELEVO]);
+      }
+    }
+    this.pedirAlturas(pontos);
+  }
+
+  /** Põe os pinos na altura atual do chão: chamado quando chega relevo novo ou muda o exagero. */
+  private assentarPinos(): void {
+    const C = this.C;
+    const agora = C.JulianDate.now();
+    for (const { entities } of [this.estab, this.perto, this.extras]) {
+      entities.suspendEvents();
+      for (const e of entities.values) {
+        const atual = e.billboard && e.position?.getValue(agora);
+        if (!atual) continue;
+        const c = C.Cartographic.fromCartesian(atual);
+        const h = this.alturaDoChao(C.Math.toDegrees(c.longitude), C.Math.toDegrees(c.latitude));
+        if (Math.abs(h - c.height) < 1) continue;
+        e.position = new C.ConstantPositionProperty(C.Cartesian3.fromRadians(c.longitude, c.latitude, h));
+      }
+      entities.resumeEvents();
+    }
+    this.render();
   }
 
   /** Olha para (lon, lat) a `distancia` metros, com rumo e inclinação em graus. */
   private olhar(lon: number, lat: number, distancia: number, rumo: number, inclinacao: number, animar: boolean): void {
     const C = this.C;
-    const alvo = C.Cartesian3.fromDegrees(lon, lat, this.alturaDoChao(lon, lat) * this.viewer.scene.verticalExaggeration);
+    const alvo = this.noChao(lon, lat);
     const pitch = -C.Math.toRadians(90 - Math.min(Math.max(inclinacao, 0), 80));
     const offset = new C.HeadingPitchRange(C.Math.toRadians(rumo), Math.min(pitch, -0.05), Math.max(distancia, 60));
     this.viewer.camera.flyToBoundingSphere(new C.BoundingSphere(alvo, 0), {
@@ -767,7 +855,6 @@ export class Mapa3dController implements ControladorMapa {
       image: img as unknown as string,
       width: icones.tamanho(img),
       height: icones.tamanho(img),
-      heightReference: C.HeightReference.CLAMP_TO_GROUND,
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
       verticalOrigin: C.VerticalOrigin.CENTER,
       ...extra,
@@ -787,12 +874,13 @@ export class Mapa3dController implements ControladorMapa {
       this.posicoes.set(p.cnes, [lon, lat]);
       ents.add({
         name: p.nome,
-        position: C.Cartesian3.fromDegrees(lon, lat),
+        position: this.noChao(lon, lat),
         billboard: this.billboard(icones.ponto(CORES.get(p.categoria) ?? '#555555'), { scaleByDistance: escala }),
         properties: { cnes: p.cnes },
       });
     }
     ents.resumeEvents();
+    this.pedirAlturas(features.map((f) => f.geometry.coordinates as [number, number]));
     this.atualizarSelecionado();
     this.render();
   }
@@ -818,7 +906,10 @@ export class Mapa3dController implements ControladorMapa {
     const ents = this.extras.entities;
     const atual = ents.getById(id);
     if (atual) ents.remove(atual);
-    if (p) ents.add({ id, position: C.Cartesian3.fromDegrees(p.lon, p.lat), billboard: this.billboard(img, extra) });
+    if (p) {
+      ents.add({ id, position: this.noChao(p.lon, p.lat), billboard: this.billboard(img, extra) });
+      this.pedirAlturas([[p.lon, p.lat]]);
+    }
     this.render();
   }
 
@@ -892,12 +983,13 @@ export class Mapa3dController implements ControladorMapa {
     itens.forEach((p, i) => {
       this.posicoes.set(p.cnes, [p.lon, p.lat]);
       ents.add({
-        position: C.Cartesian3.fromDegrees(p.lon, p.lat),
+        position: this.noChao(p.lon, p.lat),
         billboard: this.billboard(icones.numerado(CORES.get(p.categoria) ?? '#555555', i + 1)),
         properties: { cnes: p.cnes },
       });
     });
     ents.resumeEvents();
+    this.pedirAlturas(itens.map((p) => [p.lon, p.lat] as const));
     this.atualizarSelecionado();
     this.render();
   }

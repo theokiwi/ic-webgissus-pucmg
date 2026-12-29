@@ -97,5 +97,19 @@ Mesmo computador (Intel Iris Xe, 1366×800), BH com raio de 2 km, 12 s do mesmo 
 
 É uma rodada de cada, em um só computador: serve para comparar, não como garantia para outros aparelhos.
 
+### Versão completa: menos leitura da placa de vídeo
+O perfil mostrou que as travadas restantes do Cesium não vinham do desenho. Com os prédios do Google na tela, cada pergunta "qual a altura do chão aqui?" lia a malha de volta da placa de vídeo, o que para o quadro. Isso acontecia a cada quadro (colisão da câmera), a cada bloco do Google carregado (um por pino) e a cada movimento (centro da tela).
+
+- **Alturas do relevo na memória** (`mapa3d/alturas.ts`): a câmera, os pinos e o centro da tela consultam os tiles de nível 12 do Cesium World Terrain (~5 km). Em 6 pontos de BH a diferença para o chão do Google foi de até 29 m, em geral menos de 10 m. Pontos espalhados pelo estado usam um nível mais grosso, com no máximo 30 tiles por pedido.
+- **Pinos no nível do terreno**, não mais no telhado. A câmera mantém 30 m de folga, porque essa altura não conta os prédios.
+- **Correção:** o exagero do relevo era aplicado duas vezes ao enquadrar um lugar.
+
+Mesmo computador e roteiro (10 s, uma rodada de cada, em seguida):
+
+| | Travadas longas no arrasto | Maior travada | 95% dos quadros em até |
+|---|---|---|---|
+| Antes | 16 (2,4 s somados) | 546 ms | 33 ms |
+| Depois | 1 (0,24 s) | 241 ms | 17 ms |
+
 ### O que se perde na gratuita
 A imagem de satélite tem 10 m por pixel (a do Bing era mais nítida de perto) e não há globo nem sombras projetadas. Para voltar atrás, basta o `MapaComponent` pedir o motor `cesium` também na versão gratuita.
