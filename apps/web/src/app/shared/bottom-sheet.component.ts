@@ -4,6 +4,8 @@ export type TamanhoFolha = 'recolhido' | 'meio' | 'cheio';
 
 const FRACAO: Record<TamanhoFolha, number> = { recolhido: 0, meio: 0.45, cheio: 0.88 };
 const ALTURA_RECOLHIDA_PX = 96;
+/** Espaço da barra flutuante no celular (--topo em styles.scss). */
+const TOPO_PX = 72;
 const CICLO: TamanhoFolha[] = ['recolhido', 'meio', 'cheio'];
 
 /**
@@ -42,8 +44,8 @@ const CICLO: TamanhoFolha[] = ['recolhido', 'meio', 'cheio'];
   styles: `
     :host { display: contents; }
     .folha {
-      position: absolute; z-index: 5; top: 12px; left: 12px; width: 380px;
-      max-height: calc(100% - 24px); display: flex; flex-direction: column;
+      position: absolute; z-index: 5; top: var(--topo); left: 12px; width: 380px;
+      max-height: calc(100% - var(--topo) - 12px); display: flex; flex-direction: column;
       background: var(--superficie); color: var(--texto); border-radius: 18px;
       box-shadow: 0 6px 26px rgba(13, 41, 76, 0.17);
     }
@@ -63,7 +65,7 @@ const CICLO: TamanhoFolha[] = ['recolhido', 'meio', 'cheio'];
       .folha.arrastando { transition: none; }
       .folha[data-tamanho='recolhido'] { height: ${ALTURA_RECOLHIDA_PX}px; }
       .folha[data-tamanho='meio'] { height: 45%; }
-      .folha[data-tamanho='cheio'] { height: 88%; }
+      .folha[data-tamanho='cheio'] { height: min(88%, 100% - ${TOPO_PX}px); }
       .alca {
         display: flex; align-items: center; justify-content: center; width: 100%;
         min-height: 44px; border: 0; background: transparent; cursor: grab; touch-action: none;
@@ -86,7 +88,8 @@ export class BottomSheetComponent {
   }
 
   private alturaDe(t: TamanhoFolha): number {
-    return t === 'recolhido' ? ALTURA_RECOLHIDA_PX : FRACAO[t] * this.alturaContainer();
+    const total = this.alturaContainer();
+    return t === 'recolhido' ? ALTURA_RECOLHIDA_PX : Math.min(FRACAO[t] * total, total - TOPO_PX);
   }
 
   protected comecar(e: PointerEvent): void {

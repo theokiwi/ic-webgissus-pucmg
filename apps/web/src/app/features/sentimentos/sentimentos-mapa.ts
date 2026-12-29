@@ -37,6 +37,12 @@ const ATRIBUICAO =
 
 const VAZIO = { type: 'FeatureCollection' as const, features: [] };
 
+/** Margens para o alvo não ficar atrás do painel (à esquerda no computador, embaixo no celular). */
+function folgas(container: HTMLElement): { top: number; right: number; bottom: number; left: number } {
+  const { clientWidth: l, clientHeight: a } = container;
+  return l <= 900 ? { top: 76, right: 20, bottom: Math.round(a * 0.45) + 12, left: 20 } : { top: 84, right: 76, bottom: 32, left: 420 };
+}
+
 /** Mapa 2D da página /sentimentos: coroplético por município (30 dias) e posts como pontos (7 dias). */
 export class SentimentosMapa {
   private map!: MlMap;
@@ -61,7 +67,7 @@ export class SentimentosMapa {
       container,
       style: ESTILO_BASE,
       bounds: [-51.05, -22.93, -39.85, -14.22],
-      fitBoundsOptions: { padding: 20 },
+      fitBoundsOptions: { padding: folgas(container) },
       attributionControl: { compact: true, customAttribution: ATRIBUICAO },
     });
     this.map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
@@ -190,7 +196,7 @@ export class SentimentosMapa {
   }
 
   enquadrar(bbox: BBox): void {
-    this.quandoPronto(() => this.map.fitBounds(bbox, { padding: 32, duration: 700, maxZoom: 14 }));
+    this.quandoPronto(() => this.map.fitBounds(bbox, { padding: folgas(this.map.getContainer()), duration: 700, maxZoom: 14 }));
   }
 
   /** Recalcula o tamanho (o painel muda de largura no celular/desktop). */

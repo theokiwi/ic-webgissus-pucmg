@@ -123,8 +123,6 @@ import { SeletoresComponent } from './seletores.component';
     </section>
     }
     }
-    <a class="sentimentos" routerLink="/sentimentos">Sentimentos nas redes sociais <span aria-hidden="true">→</span></a>
-
       <footer class="fonte muted">
         <p>
           Malha e população: IBGE · Estabelecimentos: CNES/DATASUS (apenas os que atendem pelo SUS). Mapa base: © OpenStreetMap,
@@ -143,8 +141,6 @@ import { SeletoresComponent } from './seletores.component';
     .busca p { color: var(--texto-suave); }
     h3 { font-size: 1rem; border-top: 1px solid var(--borda); padding-top: 18px; margin-top: 8px; }
     aside { color: #14594e; background: #edfaf6; border-radius: 12px; padding: 14px; font-size: .9rem; }
-    .sentimentos { min-height: 44px; color: var(--primaria); font-weight: 600; display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; text-decoration: none; }
-    .sentimentos:hover { text-decoration: underline; }
     .perto { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 48px; font-size: 1rem; }
     .abas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .abas button {

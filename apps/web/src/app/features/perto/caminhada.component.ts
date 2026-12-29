@@ -76,7 +76,7 @@ const pct = (f: number | null | undefined, casas = 0): string =>
   template: `
     @if (estado.rotasDisponiveis()) {
       <section class="ape" aria-labelledby="titulo-ape">
-        <label class="chave principal">
+        <label class="interruptor principal">
           <span>
             <b id="titulo-ape">Ruas que dá para alcançar a pé</b>
             <span class="muted">em até {{ tempoMax() }} min, pelas ruas e caminhos</span>
@@ -98,15 +98,15 @@ const pct = (f: number | null | undefined, casas = 0): string =>
 
           <fieldset class="criterios">
             <legend class="sub">Preferências do caminho</legend>
-            <label class="chave">
+            <label class="interruptor">
               <span>Calçadas e vias de pedestre</span>
               <input type="checkbox" role="switch" [checked]="r().calcada" (change)="estado.alternarCriterio('calcada')" />
             </label>
-            <label class="chave">
+            <label class="interruptor">
               <span>Ruas iluminadas</span>
               <input type="checkbox" role="switch" [checked]="r().luz" (change)="estado.alternarCriterio('luz')" />
             </label>
-            <label class="chave">
+            <label class="interruptor">
               <span>Cadeira de rodas <span class="muted">evita escadas e rampas acima de 8,33%</span></span>
               <input type="checkbox" role="switch" [checked]="r().cadeira" (change)="estado.alternarCriterio('cadeira')" />
             </label>

@@ -37,6 +37,9 @@ import { ApiService } from '../../core/api.service';
 import { municipiosQueCasam } from '../../core/busca-municipio';
 import { carregar } from '../../core/carregar';
 import { bboxDoCirculo } from '../../core/geojson';
+import { BarraComponent } from '../../shared/barra.component';
+import { BottomSheetComponent, type TamanhoFolha } from '../../shared/bottom-sheet.component';
+import { DeslizanteComponent } from '../../shared/deslizante.component';
 import { CompartilharComponent } from '../../shared/compartilhar.component';
 import { numero } from '../../shared/formatadores';
 import { EmocoesComponent } from './emocoes.component';
@@ -53,20 +56,16 @@ const ATRASO_BUSCA_MS = 400;
 @Component({
   selector: 'app-sentimentos',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GraficoSerieComponent, EmocoesComponent, CompartilharComponent],
+  imports: [RouterLink, BarraComponent, BottomSheetComponent, DeslizanteComponent, GraficoSerieComponent, EmocoesComponent, CompartilharComponent],
   template: `
-    <header class="topo">
-      <a class="marca" routerLink="/">WebGIS SUS-MG</a>
-      <nav aria-label="Páginas do site">
-        <a routerLink="/">Mapa</a>
-        <a routerLink="/sentimentos" aria-current="page" class="atual">Sentimentos</a>
-        <a routerLink="/sobre">Sobre</a>
-        <a routerLink="/privacidade">Privacidade</a>
-      </nav>
-    </header>
+    <app-barra ativo="sentimentos" />
+    <div class="mapa" [hidden]="falhaMapa()" #mapa role="region" aria-label="Mapa dos posts e da média por município"></div>
+    @if (falhaMapa()) {
+      <p class="aviso-mapa" role="alert">Não foi possível abrir o mapa. Você ainda pode usar os filtros e a lista de publicações. Para tentar de novo, recarregue a página.</p>
+    }
 
-    <div class="corpo">
-      <main id="principal" tabindex="-1" class="painel">
+    <app-bottom-sheet rotulo="de sentimentos" [(tamanho)]="tamanhoPainel">
+      <main id="principal" tabindex="-1">
         <h1>Atendimento na rede pública</h1>
         <p class="muted intro">
           Relatos sobre atendimento, espera, acesso e condições dos serviços de saúde em Minas Gerais nos últimos {{ retencao }} dias.
@@ -111,14 +110,8 @@ const ATRASO_BUSCA_MS = 400;
             </div>
           }
           @if (filtro().lat !== undefined) {
-            <div class="ctrl">
-              <label for="raio-sent">Raio em volta do ponto</label>
-              <select id="raio-sent" [value]="filtro().raio" (change)="mudarRaio($any($event.target).value)">
-                @for (r of raios; track r) {
-                  <option [value]="r" [selected]="r === filtro().raio">{{ r }} km</option>
-                }
-              </select>
-            </div>
+            <app-deslizante rotulo="Raio em volta do ponto" [valor]="indiceRaio()" [min]="0" [max]="raios.length - 1" [marcas]="marcasRaio"
+              [formatar]="formatarRaio" (mudar)="mudarRaio(raios[$event])" />
           }
 
           <form class="ctrl" (submit)="$event.preventDefault(); aplicarTermos(termosInput.value)">
@@ -144,14 +137,7 @@ const ATRASO_BUSCA_MS = 400;
             }
           </fieldset>
 
-          <div class="ctrl">
-            <label for="dias-sent">Período</label>
-            <select id="dias-sent" (change)="mudarDias($any($event.target).value)">
-              @for (d of opcoesDias; track d) {
-                <option [value]="d" [selected]="d === filtro().dias">{{ d === 1 ? 'Último dia' : 'Últimos ' + d + ' dias' }}</option>
-              }
-            </select>
-          </div>
+          <app-deslizante rotulo="Período" [valor]="filtro().dias" [min]="1" [max]="retencao" [marcas]="marcasDias" [formatar]="formatarDias" (mudar)="mudarDias($event)" />
         </section>
 
         <section aria-labelledby="t-resumo" class="bloco">
@@ -255,26 +241,14 @@ const ATRASO_BUSCA_MS = 400;
           </p>
         </section>
       </main>
-
-      @if (falhaMapa()) {
-        <p class="aviso-mapa" role="alert">Não foi possível abrir o mapa. Você ainda pode usar os filtros e a lista de publicações. Para tentar de novo, recarregue a página.</p>
-      }
-      <div class="mapa" [hidden]="falhaMapa()" #mapa role="region" aria-label="Mapa dos posts e da média por município"></div>
-    </div>
+    </app-bottom-sheet>
   `,
   styles: `
-    :host { display: flex; flex-direction: column; height: 100dvh; background: #f6f8fb; }
-    .topo { background: var(--primaria); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; padding: 0 1rem; }
-    .marca { color: #fff; font-weight: 800; font-size: 1.125rem; text-decoration: none; min-height: 48px; display: inline-flex; align-items: center; }
-    nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
-    nav a { color: #fff; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 0.75rem; border-radius: 8px; font-weight: 600; font-size: 0.9375rem; }
-    nav a:hover, nav a.atual { background: rgba(255, 255, 255, 0.18); }
-    nav a.atual { text-decoration: underline; text-underline-offset: 4px; }
-    .corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 420px) 1fr; }
-    .painel { overflow-y: auto; padding: 1rem; background: var(--superficie); border-right: 1px solid var(--borda); outline: none; }
+    :host { position: relative; display: block; height: 100dvh; overflow: hidden; background: #e8eaed; }
+    .mapa { position: absolute; inset: 0; }
     .mapa[hidden] { display: none; }
-    .aviso-mapa { padding: 1rem; margin: 0; }
-    .mapa { min-height: 0; }
+    .aviso-mapa { position: absolute; top: var(--topo); right: 12px; left: 404px; margin: 0; padding: 1rem; border-radius: 12px; background: var(--superficie); }
+    main { outline: none; }
     h1 { font-size: 1.375rem; margin: 0 0 0.25rem; }
     h2 { font-size: 1.0625rem; margin: 0 0 0.5rem; }
     h3 { font-size: 0.9375rem; margin: 1rem 0 0.375rem; }
@@ -285,7 +259,6 @@ const ATRASO_BUSCA_MS = 400;
     .linha { display: flex; gap: 0.5rem; }
     .linha input { flex: 1; min-width: 0; }
     .selecao { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.5rem 0; padding: 0.375rem 0.5rem; background: var(--destaque); border-radius: 8px; font-size: 0.875rem; }
-    .btn.mini { min-height: 36px; padding: 0 0.625rem; font-size: 0.8125rem; }
     .btn.largo { width: 100%; margin-top: 0.5rem; }
     .redes { border: 0; margin: 0.5rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 1rem; }
     .redes legend { font-size: 0.8125rem; font-weight: 600; color: var(--texto-suave); padding: 0; }
@@ -307,15 +280,8 @@ const ATRASO_BUSCA_MS = 400;
     .legenda-media { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; font-size: 0.8125rem; }
     .legenda-media li { display: inline-flex; align-items: center; gap: 0.375rem; }
     .sw.quadrado { border-radius: 3px; }
-    @media (max-width: 760px) {
-      :host { height: auto; min-height: 100dvh; }
-      .corpo { display: flex; flex-direction: column-reverse; }
-      .mapa { height: 38dvh; position: sticky; top: 0; z-index: 1; }
-      .painel { overflow-wrap: anywhere; }
-      .topo { gap: 0; padding: 0 10px; }
-      nav a { padding: 0 6px; font-size: .875rem; }
-      .painel { overflow: visible; border-right: 0; }
-    }
+    app-deslizante { margin: 0.75rem 0; }
+    @media (max-width: 900px) { .aviso-mapa { left: 8px; right: 8px; } }
   `,
 })
 export class SentimentosComponent {
@@ -339,7 +305,12 @@ export class SentimentosComponent {
   protected readonly cor = COR_CLASSE;
   protected readonly classes: readonly ClasseSentimento[] = ['positivo', 'neutro', 'negativo'];
   protected readonly raios = RAIOS_KM;
-  protected readonly opcoesDias = Array.from({ length: RETENCAO_DIAS }, (_, i) => RETENCAO_DIAS - i);
+  protected readonly tamanhoPainel = signal<TamanhoFolha>('meio');
+  protected readonly indiceRaio = computed(() => Math.max(0, (RAIOS_KM as readonly number[]).indexOf(this.filtro().raio ?? 10)));
+  protected readonly formatarRaio = (i: number): string => `${RAIOS_KM[i]} km`;
+  protected readonly marcasRaio = RAIOS_KM.map((_, valor) => ({ valor, rotulo: this.formatarRaio(valor) }));
+  protected readonly formatarDias = (d: number): string => (d === 1 ? 'Último dia' : `Últimos ${d} dias`);
+  protected readonly marcasDias = [{ valor: 1, rotulo: '1 dia' }, { valor: RETENCAO_DIAS, rotulo: `${RETENCAO_DIAS} dias` }];
   protected readonly retencao = RETENCAO_DIAS;
   protected readonly diasCoropletico = DIAS_COROPLETICO;
   protected readonly minPosts = MIN_POSTS_COROPLETICO;
@@ -522,8 +493,7 @@ export class SentimentosComponent {
     this.mapa?.enquadrar([-51.05, -22.93, -39.85, -14.22]);
   }
 
-  protected mudarRaio(valor: string): void {
-    const raio = Number(valor);
+  protected mudarRaio(raio: number): void {
     this.filtro.update((f) => ({ ...f, raio }));
     const f = this.filtro();
     if (f.lat !== undefined && f.lon !== undefined) this.mapa?.enquadrar(bboxDoCirculo({ lat: f.lat, lon: f.lon }, raio * 1000));
@@ -540,8 +510,8 @@ export class SentimentosComponent {
     });
   }
 
-  protected mudarDias(valor: string): void {
-    this.filtro.update((f) => ({ ...f, dias: Number(valor) }));
+  protected mudarDias(dias: number): void {
+    this.filtro.update((f) => ({ ...f, dias }));
   }
 
   protected pct(n: number): string {

@@ -20,21 +20,15 @@ export function formatarRaio(km: RaioKm): string {
   template: `
     <header class="cab">
       <h1>{{ onde() ? 'Perto de ' + onde() : 'Perto de mim' }}</h1>
-      <button type="button" class="btn sec" (click)="estado.irParaMg()">&larr; Voltar para MG</button>
+      <button type="button" class="btn sec mini" (click)="estado.irParaMg()">Sair</button>
     </header>
 
-    <p class="emergencia" role="note">
-      <b>Em emergência, ligue 192 (SAMU).</b>
-    </p>
-    <button
-      type="button"
-      class="btn urgencia"
-      [disabled]="!ponto()"
-      [attr.aria-pressed]="cat() === 'urgencia'"
-      (click)="aba.set('unidades'); estado.filtrarCategoria('urgencia')"
-    >
-      Urgência: unidades mais próximas
-    </button>
+    <div class="emergencia" role="note">
+      <a class="btn" href="tel:192">Emergência: ligue 192 <span>(SAMU)</span></a>
+      <button type="button" class="btn" [disabled]="!ponto()" [attr.aria-pressed]="cat() === 'urgencia'" (click)="aba.set('unidades'); estado.filtrarCategoria('urgencia')">
+        Ver urgências perto
+      </button>
+    </div>
 
     @if (!ponto()) {
       <section class="origem" aria-live="polite">
@@ -56,14 +50,12 @@ export function formatarRaio(km: RaioKm): string {
         <app-busca-lugar />
       </section>
     } @else {
-      <div class="acoes pequenas">
-        <button type="button" class="btn sec" [disabled]="loc.status() === 'buscando'" (click)="estado.atualizarPosicao()">
-          Atualizar minha localização
-        </button>
-        <button type="button" class="btn sec" (click)="estado.escolherNoMapa('perto')">Escolher outro ponto</button>
-      </div>
       <details class="outro-lugar">
-        <summary>Digitar outro município, bairro ou endereço</summary>
+        <summary>Mudar o ponto de partida</summary>
+        <div class="acoes">
+          <button type="button" class="btn sec mini" [disabled]="loc.status() === 'buscando'" (click)="estado.atualizarPosicao()">Usar minha localização</button>
+          <button type="button" class="btn sec mini" (click)="estado.escolherNoMapa('perto')">Escolher no mapa</button>
+        </div>
         <app-busca-lugar />
       </details>
       @if (loc.erro(); as e) {
@@ -190,13 +182,14 @@ export function formatarRaio(km: RaioKm): string {
   styles: `
     .cab { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
     h1 { font-size: 1.125rem; margin: 0; }
-    .emergencia { margin: 0 0 0.5rem; padding: 0.5rem 0.75rem; border-radius: 8px; background: #fdecea; color: #7f1d1d; border-left: 5px solid #b71c1c; }
-    .urgencia { width: 100%; background: #b71c1c; margin-bottom: 0.5rem; }
-    .urgencia[aria-pressed='true'] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #b71c1c; }
+    .emergencia { display: flex; gap: 0.5rem; margin-bottom: 0.25rem; }
+    .emergencia .btn { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 0.25rem; flex-wrap: wrap; padding: 0.25rem 0.5rem; border-radius: 12px; font-size: 0.8125rem; line-height: 1.2; text-align: center; text-decoration: none; }
+    .emergencia a { background: #b71c1c; color: #fff; }
+    .emergencia button { background: #fdecea; color: #7f1d1d; }
+    .emergencia button[aria-pressed='true'] { box-shadow: inset 0 0 0 2px #b71c1c; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
     .acoes .btn { flex: 1 1 140px; }
-    .acoes.pequenas .btn { font-size: 0.8125rem; padding: 0 0.5rem; }
     .origem { margin: 0.5rem 0; }
     .ou { margin: 0.75rem 0 0.25rem; font-size: 0.8125rem; text-align: center; }
     .outro-lugar { margin: 0 0 0.5rem; font-size: 0.875rem; }

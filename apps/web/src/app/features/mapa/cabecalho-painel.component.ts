@@ -8,15 +8,15 @@ import { competenciaIso } from '../../shared/formatadores';
   template: `
     <header class="cabecalho">
       <div>
-        <h1>WebGIS SUS-MG</h1>
+        <h1>Dados de Minas Gerais</h1>
         <p class="muted">
-          Saúde gratuita pelo SUS em Minas Gerais
+          Unidades com atendimento gratuito pelo SUS
           @if (estado.meta.dado(); as m) {
             · CNES {{ competencia(m.competencia) }}
           }
         </p>
       </div>
-      <button type="button" class="btn sec" (click)="estado.limpar()">Limpar</button>
+      <button type="button" class="btn sec mini" (click)="estado.limpar()">Limpar</button>
     </header>
   `,
   styles: `

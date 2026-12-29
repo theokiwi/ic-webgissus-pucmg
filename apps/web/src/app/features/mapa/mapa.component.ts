@@ -1,5 +1,5 @@
 import { classesLegenda } from '../../core/escala';
-import { numeroCompacto } from '../../shared/formatadores';
+import { numero, numeroCompacto } from '../../shared/formatadores';
 import { LegendaComponent, type ItemLegenda } from '../../shared/legenda.component';
 import {
   afterNextRender,
@@ -7,6 +7,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
   effect,
   ElementRef,
   inject,
@@ -24,6 +25,7 @@ import { ControlesMapaComponent } from './controles-mapa.component';
 import { EscolhaVersaoComponent } from './escolha-versao.component';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
 import { bboxDoCirculo } from '../../core/geojson';
+import { BarraComponent, type ItemBarra } from '../../shared/barra.component';
 import { BottomSheetComponent, type TamanhoFolha } from '../../shared/bottom-sheet.component';
 import { TelaService } from '../../shared/tela.service';
 import { FichaComponent } from '../estabelecimento/ficha.component';
@@ -35,11 +37,15 @@ import { PainelMgComponent } from './painel-mg.component';
 /** MapLibre: 2D e 3D leve. Cesium: 3D completo, com os prédios do Google (ADR 0011). */
 type Motor = 'maplibre' | 'cesium';
 
+/** `/?painel=dados`: link das outras páginas para "Dados de MG". */
+const pediuDados = (doc: Document): boolean => new URLSearchParams(doc.location?.search ?? '').get('painel') === 'dados';
+
 @Component({
   selector: 'app-mapa',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LegendaComponent,
+    BarraComponent,
     BottomSheetComponent,
     PainelMgComponent,
     PainelMunicipioComponent,
@@ -50,25 +56,26 @@ type Motor = 'maplibre' | 'cesium';
     EscolhaVersaoComponent,
   ],
   template: `
-    <nav aria-label="Serviços">
-      <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="10" fill="#1351b4"/>
-        <path d="M16 26Q5 16 8 10C11 4 21 4 24 10Q27 16 16 26" fill="white"/>
-        <path d="M16 9v10M11 14h10" stroke="#00796b" stroke-width="3"/>
-      </svg>WebGIS SUS · MG</strong>
-      <button [attr.aria-pressed]="!dados() && !emPerto()" (click)="abrir(false)">Buscar unidade</button>
-      <button [attr.aria-pressed]="emPerto()" (click)="tamanhoPainel.set('cheio'); !emPerto() && estado.irParaPerto(null)">Perto de mim</button>
-      <button [attr.aria-pressed]="dados() && !emPerto()" (click)="abrir(true)">Dados de MG</button>
-      <a href="/sobre">Sobre o projeto</a>
-    </nav>
+    <app-barra [ativo]="secao()" [noMapa]="true" (escolher)="irPara($event)" />
     <div class="area" [class.com-ficha]="fichaAberta()">
     <div class="canvas" #canvas role="application" aria-label="Mapa dos estabelecimentos de saúde do SUS em Minas Gerais"></div>
 
     @if (!emMunicipio() && !emPerto() && !fichaAberta() && !loc.escolhendo() && !rua.escolhendo()) {
       <details class="chave">
-        <summary>Legenda · {{ estado.temaDef().rotulo }}</summary>
+        <summary>
+          <span class="faixa" aria-hidden="true">@for (cor of estado.temaDef().cores; track cor) { <i [style.background]="cor"></i> }</span>
+          Legenda · {{ estado.temaDef().rotulo }}
+        </summary>
         <app-legenda [titulo]="estado.temaDef().titulo" [unidade]="estado.temaDef().unidade" [itens]="itensLegenda()" />
       </details>
+    }
+    @if (noInicio() && cidades().length) {
+      <section class="cidades" aria-labelledby="t-cidades">
+        <h2 id="t-cidades">Cidades mais populosas</h2>
+        @for (c of cidades(); track c.cd) {
+          <button type="button" (click)="estado.selecionarMunicipio(c.cd)"><b>{{ c.nome }}</b>{{ numero(c.totalEstabelecimentos) }} unidades</button>
+        }
+      </section>
     }
     @if (pronto()) {
       @defer {
@@ -145,40 +152,36 @@ type Motor = 'maplibre' | 'cesium';
     </div>
   `,
   styles: `
-    :host { position: relative; display: flex; flex-direction: column; width: 100%; height: 100dvh; overflow: hidden; }
+    :host { position: relative; display: block; width: 100%; height: 100dvh; overflow: hidden; }
     @media (min-width: 901px) and (max-width: 1100px) {
       .com-ficha app-bottom-sheet:first-of-type:not(:only-of-type) { display: none; }
     }
-    .area { position: relative; flex: 1; min-height: 0; }
-    nav, strong { display: flex; align-items: center; }
-    nav { background: white; padding: 0 24px; gap: 8px; box-shadow: 0 1px 8px #102d5726; z-index: 8; }
-    strong { gap: 10px; color: #0c326f; margin-right: 4vw; }
-    nav a { margin-left: auto; color: var(--primaria); font-size: .9rem; }
-    nav button { font: inherit; font-weight: 600; color: #41536d; border: none; background: white; min-height: 64px; padding: 0 18px; cursor: pointer; }
-    nav button:hover { background: var(--destaque); }
-    nav button[aria-pressed=true] { color: var(--primaria); box-shadow: inset 0 -4px var(--primaria); background: #f2f7ff; }
-    @media(max-width: 1050px) {
-      nav { padding: 0; gap: 0; }
-      nav strong, nav a { display: none; }
-      nav button { flex: 1; min-width: 0; overflow-wrap: anywhere; min-height: 52px; padding: 4px; font-size: .875rem; }
+    .area { position: absolute; inset: 0; }
+    .chave { position: absolute; z-index: 6; bottom: 12px; left: 404px; max-width: calc(100% - 490px); max-height: 65%; overflow: auto;
+      border-radius: 14px; background: var(--hud); color: var(--hud-texto); --foco: var(--menta); box-shadow: 0 6px 22px rgba(6, 20, 34, 0.28); }
+    .chave summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+    .chave summary:focus-visible { outline-offset: -3px; }
+    .chave app-legenda { display: block; padding: 12px 14px; background: var(--superficie); color: var(--texto); }
+    .faixa { display: flex; width: 64px; height: 10px; border-radius: 5px; overflow: hidden; }
+    .faixa i { flex: 1; }
+    .cidades { position: absolute; z-index: 4; left: 404px; right: 68px; bottom: 68px; display: flex; gap: 8px; }
+    .cidades h2 { position: absolute; bottom: 100%; margin: 0 0 6px; padding: 2px 10px; border-radius: 8px; background: var(--hud); color: var(--hud-texto); font-size: 0.75rem; font-weight: 600; }
+    .cidades button {
+      flex: 1 1 0; min-width: 0; max-width: 170px; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--superficie); color: var(--texto-suave);
+      box-shadow: 0 6px 22px rgba(6, 20, 34, 0.2); font: inherit; font-size: 0.8125rem; text-align: left; cursor: pointer;
     }
-    .chave { position: absolute; z-index: 8; bottom: 42px; left: 406px; max-width: calc(100% - 490px);
-      max-height: 65%; overflow: auto; border-radius: 14px; background: white; box-shadow: 0 3px 14px #102d5733; }
-    .chave summary { cursor: pointer; padding: 12px 14px; font-size: .875rem; font-weight: 600; color: #0c326f; min-height: 44px; }
-    .chave app-legenda { display: block; padding: 0 14px 14px; }
+    .cidades b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); font-size: 0.875rem; }
+    .cidades button:hover { box-shadow: 0 0 0 2px var(--primaria); }
+    @media (max-width: 1200px) { .cidades button:nth-of-type(n + 5) { display: none; } }
+    @media (max-width: 900px), (max-height: 600px) { .cidades { display: none; } }
     @media (max-width: 900px) {
-      .chave { left: 8px; top: 6px; bottom: auto; max-width: calc(100% - 162px); }
-      .chave summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 12px 10px; }
-      .chave[open] { z-index: 9; max-width: calc(100% - 16px); max-height: calc(100% - 12px); }
-      .chave[open] summary { white-space: normal; }
-    }
-    @media (max-height: 500px) {
-      nav button { min-height: 44px; }
-      .chave { bottom: auto; top: 6px; }
+      .chave { left: 8px; top: var(--topo); bottom: auto; max-width: calc(100% - 76px); }
+      .chave[open] { z-index: 8; max-height: calc(100% - var(--topo) - 8px); }
+      .faixa { width: 40px; }
     }
     .canvas { position: absolute; inset: 0; }
     .overlay {
-      position: absolute; z-index: 10; top: 12px; left: 50%; transform: translateX(-50%);
+      position: absolute; z-index: 10; top: var(--topo); left: 50%; transform: translateX(-50%);
       display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem;
       background: var(--superficie); color: var(--texto); border-radius: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.3);
     }
@@ -186,7 +189,7 @@ type Motor = 'maplibre' | 'cesium';
     @keyframes gira { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .giro { animation-duration: 3s; } }
     .barra-escolha {
-      position: absolute; z-index: 12; top: 12px; left: 50%; transform: translateX(-50%);
+      position: absolute; z-index: 12; top: var(--topo); left: 50%; transform: translateX(-50%);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem;
       max-width: min(92vw, 560px); padding: 0.5rem 0.75rem; border-radius: 12px;
       background: var(--superficie); color: var(--texto); box-shadow: 0 2px 12px rgba(0,0,0,.35);
@@ -197,9 +200,9 @@ type Motor = 'maplibre' | 'cesium';
       max-width: min(92vw, 520px); display: flex; gap: 0.75rem; align-items: center;
       background: #7f1d1d; color: #fff; padding: 0.625rem 1rem; border-radius: 10px;
     }
-    @media (max-width: 900px) { .faixa-erro { bottom: auto; top: 12px; } .overlay { top: 60px; } }
+    @media (max-width: 900px) { .faixa-erro { bottom: auto; top: var(--topo); } .overlay { top: calc(var(--topo) + 52px); } }
     .aviso {
-      position: absolute; z-index: 11; left: 50%; top: 60px; transform: translateX(-50%); max-width: min(92vw, 520px);
+      position: absolute; z-index: 11; left: 50%; top: calc(var(--topo) + 52px); transform: translateX(-50%); max-width: min(92vw, 520px);
       display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 10px;
       background: #263238; color: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.35); font-size: 0.875rem;
     }
@@ -245,16 +248,34 @@ export class MapaComponent {
   protected readonly erroMapa = signal<string | null>(null);
 
   protected readonly tamanhoPainel = signal<TamanhoFolha>('meio');
-  private readonly indicadores = signal(['macro', 'regiao'].includes(this.estado.rota().visao) || this.estado.rota().tipo !== null);
+  private readonly indicadores = signal(['macro', 'regiao'].includes(this.estado.rota().visao) || this.estado.rota().tipo !== null || pediuDados(inject(DOCUMENT)));
 
   protected readonly dados = computed(() => !this.emMunicipio() && !this.emPerto() && this.indicadores());
 
-  protected abrir(dados: boolean): void {
+  protected readonly numero = numero;
+  protected readonly secao = computed<ItemBarra | null>(() =>
+    this.fichaAberta() || this.emMunicipio() ? null : this.emPerto() ? 'perto' : this.dados() ? 'dados' : 'buscar',
+  );
+  /** Tela inicial, sem nada escolhido: mostra atalhos para as maiores cidades. */
+  protected readonly noInicio = computed(
+    () => this.secao() === 'buscar' && !this.loc.escolhendo() && !this.rua.escolhendo() && !this.rua.alvo(),
+  );
+  protected readonly cidades = computed(() =>
+    [...this.estado.listaMunicipios()].sort((a, b) => (b.populacao ?? 0) - (a.populacao ?? 0)).slice(0, 6),
+  );
+
+  protected irPara(item: ItemBarra): void {
+    if (item !== 'perto') return this.abrir(item === 'dados');
+    this.tamanhoPainel.set('meio');
+    if (!this.emPerto()) this.estado.irParaPerto(null);
+  }
+
+  private abrir(dados: boolean): void {
     if (this.emMunicipio() || this.emPerto() || this.fichaAberta() || (!dados && this.dados())) {
       this.estado.limpar();
     }
     this.indicadores.set(dados);
-    this.tamanhoPainel.set('cheio');
+    this.tamanhoPainel.set('meio');
   }
 
   protected readonly tamanhoFicha = signal<TamanhoFolha>('meio');
@@ -504,13 +525,14 @@ export class MapaComponent {
   /** Margens do enquadramento para não deixar o alvo atrás do painel. */
   private folgas(comFicha: boolean): Folgas {
     const base = 24;
+    const topo = 76;
     if (this.tela.pequena()) {
-      return { top: base, right: base, left: base, bottom: Math.round(this.canvas().nativeElement.clientHeight * 0.45) + 10 };
+      return { top: topo, right: base, left: base, bottom: Math.round(this.canvas().nativeElement.clientHeight * 0.45) + 10 };
     }
     const ficha = comFicha || this.fichaAberta();
     const largura = this.canvas().nativeElement.clientWidth;
     // Em tablets a ficha substitui a navegação para manter o mapa visível.
     const esquerda = ficha && largura <= 1100 ? base : 12 + 380 + base;
-    return { top: base, bottom: base, left: esquerda, right: ficha ? 12 + 360 + base : base };
+    return { top: topo, bottom: base, left: esquerda, right: (ficha ? 12 + 360 : 0) + 56 + base };
   }
 }
