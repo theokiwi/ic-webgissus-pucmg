@@ -1,5 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { CATEGORIAS, categoria, situacaoFuncionamento, type ProximoDTO } from '@webgissus/domain';
+import { DeslizanteComponent } from '../../shared/deslizante.component';
 import { distancia, duracao, numero } from '../../shared/formatadores';
 import { BuscaLugarComponent } from '../mapa/busca-lugar.component';
 import { CaminhadaComponent } from './caminhada.component';
@@ -14,7 +15,7 @@ export function formatarRaio(km: RaioKm): string {
 /** Painel "Perto de mim": estabelecimentos dentro de um raio a partir de um ponto (GET /api/estabelecimentos/proximos). */
 @Component({
   selector: 'app-painel-perto',
-  imports: [BuscaLugarComponent, CaminhadaComponent],
+  imports: [BuscaLugarComponent, CaminhadaComponent, DeslizanteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="cab">
@@ -30,7 +31,7 @@ export function formatarRaio(km: RaioKm): string {
       class="btn urgencia"
       [disabled]="!ponto()"
       [attr.aria-pressed]="cat() === 'urgencia'"
-      (click)="estado.filtrarCategoria('urgencia')"
+      (click)="aba.set('unidades'); estado.filtrarCategoria('urgencia')"
     >
       Urgência: unidades mais próximas
     </button>
@@ -69,132 +70,113 @@ export function formatarRaio(km: RaioKm): string {
         <p class="erro" role="alert">{{ e }}</p>
       }
 
-      <h2 class="sub" id="titulo-raio-perto">Raio de busca</h2>
-      <ul class="chips" aria-labelledby="titulo-raio-perto">
-        @for (r of raios; track r) {
-          <li>
-            <button
-              type="button"
-              class="chip"
-              [class.ativo]="raio() === r"
-              [attr.aria-pressed]="raio() === r"
-              (click)="estado.definirRaio(r)"
-            >
-              {{ formatarRaio(r) }}
-            </button>
-          </li>
-        }
-      </ul>
-
-      <!-- Carregado à parte: as ruas a pé (ADR 0014) só pesam para quem abre o "Perto de mim". -->
-      @defer (on idle) {
-        <app-caminhada />
-      }
-
-      <label class="busca-raio" for="filtro-texto-perto">Filtrar neste raio</label>
-      <input
-        id="filtro-texto-perto"
-        type="search"
-        class="campo-busca"
-        placeholder="Nome da unidade ou bairro…"
-        [value]="q()"
-        (input)="estado.filtrarTexto($any($event.target).value)"
+      <app-deslizante
+        rotulo="Raio de busca"
+        [valor]="indiceRaio()"
+        [min]="0"
+        [max]="raios.length - 1"
+        [marcas]="marcasRaio"
+        [formatar]="formatarIndice"
+        (mudar)="estado.definirRaio(raios[$event])"
       />
 
-      <h2 class="sub" id="titulo-cat-perto">Filtrar por categoria</h2>
-      <ul class="chips" aria-labelledby="titulo-cat-perto">
-        <li>
-          <button type="button" class="chip" [class.ativo]="!cat()" [attr.aria-pressed]="!cat()" (click)="estado.filtrarCategoria(null)">
-            Todas
-          </button>
-        </li>
-        @for (c of categorias; track c.slug) {
-          <li>
-            <button
-              type="button"
-              class="chip"
-              [class.ativo]="cat() === c.slug"
-              [attr.aria-pressed]="cat() === c.slug"
-              (click)="estado.filtrarCategoria(c.slug)"
-            >
-              <span class="sw" [style.background]="c.cor" aria-hidden="true"></span>{{ c.rotulo }}
-            </button>
-          </li>
-        }
-      </ul>
-
-      <h2 class="sub" id="titulo-rede-perto">Filtrar por rede</h2>
-      <ul class="chips" aria-labelledby="titulo-rede-perto">
-        <li>
-          <button type="button" class="chip" [class.ativo]="rede() === 'todas'" [attr.aria-pressed]="rede() === 'todas'" (click)="estado.filtrarRede('todas')">
-            Todas as redes
-          </button>
-        </li>
-        <li>
-          <button type="button" class="chip" [class.ativo]="rede() === 'publica'" [attr.aria-pressed]="rede() === 'publica'" (click)="estado.filtrarRede('publica')">
-            Rede pública (SUS)
-          </button>
-        </li>
-        <li>
-          <button type="button" class="chip" [class.ativo]="rede() === 'privada'" [attr.aria-pressed]="rede() === 'privada'" (click)="estado.filtrarRede('privada')">
-            Rede privada
-          </button>
-        </li>
-      </ul>
-
-      <div aria-live="polite" class="status">
-        @if (estado.perto.carregando()) {
-          <p class="muted">Buscando estabelecimentos…</p>
-        } @else if (estado.perto.dado()) {
-          <p class="muted">
-            {{ numero(linhas().length) }} {{ linhas().length === 1 ? 'estabelecimento' : 'estabelecimentos' }} em até
-            {{ formatarRaio(raio()) }} (distância em linha reta)
-          </p>
-        }
-      </div>
-      @if (estado.perto.erro(); as e) {
-        <p class="erro" role="alert">{{ e }}</p>
-        <button type="button" class="btn sec" (click)="estado.tentarNovamente()">Tentar novamente</button>
+      @if (estado.rotasDisponiveis()) {
+        <div class="segmentado" role="group" aria-label="O que ver neste raio">
+          <button type="button" [attr.aria-pressed]="aba() === 'unidades'" (click)="aba.set('unidades')">Unidades</button>
+          <button type="button" [attr.aria-pressed]="aba() === 'ape'" (click)="abrirAPe()">Andar a pé</button>
+        </div>
       }
 
-      @if (estado.perto.dado()) {
-        @if (linhas().length === 0) {
-          <section class="vazio">
-            <p>Nenhum estabelecimento{{ cat() || q() || rede() !== 'todas' ? ' com esses filtros' : '' }} em até {{ formatarRaio(raio()) }} deste ponto.</p>
-            @if (proximoRaio(); as prox) {
-              <button type="button" class="btn" (click)="estado.ampliarRaio()">Ampliar para {{ formatarRaio(prox) }}</button>
-            } @else {
-              <p class="muted">Tente escolher outro ponto ou limpar os filtros.</p>
+      @if (mostraAPe()) {
+        <!-- Carregado à parte: as ruas a pé (ADR 0014) só pesam para quem abre essa aba. -->
+        @defer {
+          <app-caminhada />
+        } @placeholder {
+          <p class="muted">Carregando…</p>
+        }
+      } @else {
+        <input
+          type="search"
+          class="campo-busca"
+          aria-label="Filtrar neste raio por nome da unidade ou bairro"
+          placeholder="Nome da unidade ou bairro…"
+          [value]="q()"
+          (input)="estado.filtrarTexto($any($event.target).value)"
+        />
+
+        <details class="filtros">
+          <summary>Filtros @if (filtrosAtivos(); as n) { <span class="conta">{{ n }}</span> }</summary>
+          <h2 class="sub" id="titulo-cat-perto">Categoria</h2>
+          <div class="grade-opcoes" role="group" aria-labelledby="titulo-cat-perto">
+            <button type="button" [attr.aria-pressed]="!cat()" (click)="estado.filtrarCategoria(null)">Todas</button>
+            @for (c of categorias; track c.slug) {
+              <button type="button" [attr.aria-pressed]="cat() === c.slug" (click)="estado.filtrarCategoria(c.slug)">
+                <span class="sw" [style.background]="c.cor" aria-hidden="true"></span>{{ c.rotulo }}
+              </button>
             }
-          </section>
-        } @else {
-          <ol class="resultados" aria-label="Estabelecimentos no raio selecionado">
-            @for (i of linhas(); track i.p.cnes) {
-              <li>
-                <button type="button" (click)="estado.abrirEstabelecimento(i.p.cnes)">
-                  <span class="ordem" [style.background]="i.cor" aria-hidden="true">{{ i.n }}</span>
-                  <span class="corpo">
-                    <span class="nome">{{ i.p.nome }}</span>
-                    <span class="muted linha">{{ i.rotulo }} · {{ i.p.municipio }}</span>
-                    <span class="linha">
-                      <span class="situacao" [attr.data-estado]="i.estado">{{ i.situacao }}</span>
-                      @if (i.mudanca) {
-                        <span class="muted"> · {{ i.mudanca }}</span>
+          </div>
+          <h2 class="sub" id="titulo-rede-perto">Rede</h2>
+          <div class="segmentado" role="group" aria-labelledby="titulo-rede-perto">
+            <button type="button" [attr.aria-pressed]="rede() === 'todas'" (click)="estado.filtrarRede('todas')">Todas</button>
+            <button type="button" [attr.aria-pressed]="rede() === 'publica'" (click)="estado.filtrarRede('publica')">Pública (SUS)</button>
+            <button type="button" [attr.aria-pressed]="rede() === 'privada'" (click)="estado.filtrarRede('privada')">Privada</button>
+          </div>
+        </details>
+
+        <div aria-live="polite" class="status">
+          @if (estado.perto.carregando()) {
+            <p class="muted">Buscando estabelecimentos…</p>
+          } @else if (estado.perto.dado()) {
+            <p class="muted">
+              {{ numero(linhas().length) }} {{ linhas().length === 1 ? 'estabelecimento' : 'estabelecimentos' }} em até
+              {{ formatarRaio(raio()) }} (distância em linha reta)
+            </p>
+          }
+        </div>
+        @if (estado.perto.erro(); as e) {
+          <p class="erro" role="alert">{{ e }}</p>
+          <button type="button" class="btn sec" (click)="estado.tentarNovamente()">Tentar novamente</button>
+        }
+
+        @if (estado.perto.dado()) {
+          @if (linhas().length === 0) {
+            <section class="vazio">
+              <p>Nenhum estabelecimento{{ cat() || q() || rede() !== 'todas' ? ' com esses filtros' : '' }} em até {{ formatarRaio(raio()) }} deste ponto.</p>
+              @if (proximoRaio(); as prox) {
+                <button type="button" class="btn" (click)="estado.ampliarRaio()">Ampliar para {{ formatarRaio(prox) }}</button>
+              } @else {
+                <p class="muted">Tente escolher outro ponto ou limpar os filtros.</p>
+              }
+            </section>
+          } @else {
+            <ol class="resultados" aria-label="Estabelecimentos no raio selecionado">
+              @for (i of linhas(); track i.p.cnes) {
+                <li>
+                  <button type="button" (click)="estado.abrirEstabelecimento(i.p.cnes)">
+                    <span class="ordem" [style.background]="i.cor" aria-hidden="true">{{ i.n }}</span>
+                    <span class="corpo">
+                      <span class="nome">{{ i.p.nome }}</span>
+                      <span class="muted linha">{{ i.rotulo }} · {{ i.p.municipio }}</span>
+                      <span class="linha">
+                        <span class="situacao" [attr.data-estado]="i.estado">{{ i.situacao }}</span>
+                        @if (i.mudanca) {
+                          <span class="muted"> · {{ i.mudanca }}</span>
+                        }
+                      </span>
+                    </span>
+                    <span class="dists">
+                      <b class="dist">{{ i.dist }}</b>
+                      @if (i.ape) {
+                        <span class="ape" [class.fora]="i.ape.fora">{{ i.ape.texto }}</span>
                       }
                     </span>
-                  </span>
-                  <span class="dists">
-                    <b class="dist">{{ i.dist }}</b>
-                    @if (i.ape) {
-                      <span class="ape" [class.fora]="i.ape.fora">{{ i.ape.texto }}</span>
-                    }
-                  </span>
-                </button>
-              </li>
+                  </button>
+                </li>
+              }
+            </ol>
+            @if (proximoRaio(); as prox) {
+              <button type="button" class="btn sec ampliar" (click)="estado.ampliarRaio()">Ampliar para {{ formatarRaio(prox) }}</button>
             }
-          </ol>
-          @if (proximoRaio(); as prox) {
-            <button type="button" class="btn sec ampliar" (click)="estado.ampliarRaio()">Ampliar para {{ formatarRaio(prox) }}</button>
           }
         }
       }
@@ -220,18 +202,13 @@ export function formatarRaio(km: RaioKm): string {
     .outro-lugar { margin: 0 0 0.5rem; font-size: 0.875rem; }
     .outro-lugar summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--primaria); font-weight: 600; }
     .sub { font-size: 0.875rem; margin: 0.5rem 0 0.25rem; }
-    .busca-raio { display: block; font-size: 0.875rem; font-weight: 600; margin: 0.5rem 0 0.25rem; }
+    app-deslizante, .segmentado, app-caminhada { margin: 0.75rem 0; }
+    .filtros summary { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: var(--primaria); }
+    .conta { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--primaria); color: #fff; font-size: 0.75rem; line-height: 20px; text-align: center; }
     .campo-busca {
       width: 100%; min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--borda-forte);
       border-radius: 8px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 0.875rem;
     }
-    .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0 0.75rem;
-      border: 1px solid var(--borda-forte); border-radius: 22px; background: var(--superficie);
-      color: var(--texto); font: inherit; font-size: 0.8125rem; cursor: pointer;
-    }
-    .chip.ativo { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); background: var(--destaque); font-weight: 600; }
     .status p { margin: 0.5rem 0 0.25rem; font-size: 0.8125rem; }
     .resultados { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--borda); }
     .resultados li { border-bottom: 1px solid var(--borda); }
@@ -272,6 +249,15 @@ export class PainelPertoComponent {
   protected readonly raio = computed(() => this.estado.rota().raio);
   protected readonly onde = computed(() => this.estado.rota().onde);
 
+  /** O controle anda por posição na lista de raios: as distâncias (0,5 a 100 km) não caberiam numa escala linear. */
+  protected readonly indiceRaio = computed(() => RAIOS_KM.indexOf(this.raio()));
+  protected readonly marcasRaio = RAIOS_KM.map((km, valor) => ({ valor, rotulo: formatarRaio(km) }));
+  protected readonly formatarIndice = (i: number): string => formatarRaio(RAIOS_KM[i]);
+
+  protected readonly aba = signal<'unidades' | 'ape'>(this.estado.rota().ape ? 'ape' : 'unidades');
+  protected readonly mostraAPe = computed(() => this.aba() === 'ape' && this.estado.rotasDisponiveis());
+  protected readonly filtrosAtivos = computed(() => (this.cat() ? 1 : 0) + (this.rede() !== 'todas' ? 1 : 0));
+
   protected readonly proximoRaio = computed<RaioKm | null>(() => {
     const idx = RAIOS_KM.indexOf(this.raio());
     return idx >= 0 && idx < RAIOS_KM.length - 1 ? RAIOS_KM[idx + 1] : null;
@@ -307,6 +293,12 @@ export class PainelPertoComponent {
       };
     }),
   );
+
+  /** Abrir a aba já liga a camada: quem entrou ali quer ver as ruas. */
+  protected abrirAPe(): void {
+    this.aba.set('ape');
+    if (!this.estado.rota().ape) this.estado.definirCaminhada(true);
+  }
 
   constructor() {
     const destroyRef = inject(DestroyRef);

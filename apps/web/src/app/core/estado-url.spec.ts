@@ -94,9 +94,9 @@ describe('URL ↔ estado', () => {
     });
 
     it('camada a pé e critérios (ADR 0014): ida e volta, padrões omitidos', () => {
-      const url = '/perto?lat=-19.9191&lon=-43.9386&ape=1&ritmo=lento&calcada=1&luz=1&cadeira=1&cor=declividade';
+      const url = '/perto?lat=-19.9191&lon=-43.9386&ape=1&vel=4.2&calcada=1&luz=1&cadeira=1&cor=declividade';
       expect(parseRota(url)).toMatchObject({
-        ape: true, ritmo: 'lento', calcada: true, luz: true, cadeira: true, corRuas: 'declividade',
+        ape: true, velocidade: 4.2, calcada: true, luz: true, cadeira: true, corRuas: 'declividade',
       });
       expect(montarUrl(parseRota(url))).toBe(url);
       expect(montarUrl(parseRota('/perto?lat=-19.9191&lon=-43.9386&ape=1&ritmo=normal&cor=tempo'))).toBe(
@@ -106,10 +106,12 @@ describe('URL ↔ estado', () => {
 
     it('critérios sem ape=1 ou inválidos voltam ao padrão', () => {
       expect(parseRota('/perto?lat=-19.9&lon=-43.9&ritmo=lento&cadeira=1')).toMatchObject({
-        ape: false, ritmo: 'normal', cadeira: false,
+        ape: false, velocidade: 5.1, cadeira: false,
       });
+      expect(parseRota('/perto?lat=-19.9&lon=-43.9&ape=1&ritmo=lento').velocidade).toBe(3);
+      expect(parseRota('/perto?lat=-19.9&lon=-43.9&ape=1&vel=9').velocidade).toBe(5.1);
       expect(parseRota('/perto?lat=-19.9&lon=-43.9&ape=1&ritmo=corrida&cor=xyz')).toMatchObject({
-        ape: true, ritmo: 'normal', corRuas: 'tempo',
+        ape: true, velocidade: 5.1, corRuas: 'tempo',
       });
     });
 

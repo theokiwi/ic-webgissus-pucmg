@@ -28,7 +28,7 @@ Pedido do autor: implementar a função no projeto, com **o caminho aparecendo j
 
   As métricas do Censo ficam no painel.
 - **Critérios da caminhada**, todos ligados a parâmetros reais do perfil a pé do Valhalla:
-  - **ritmo:** lento 3 km/h, normal 5,1 km/h, rápido 6 km/h;
+  - **ritmo:** lento 3 km/h, normal 5,1 km/h, rápido 6 km/h (desde 2026-12-29 são as marcas de um controle deslizante contínuo de 3 a 6 km/h, de 0,1 em 0,1; ver "Atualização");
   - **preferir calçadas**;
   - **preferir ruas iluminadas**;
   - **cadeira de rodas**: perfil `wheelchair` do Valhalla, que evita escadas, com declividade máxima de 8,33% (NBR 9050).
@@ -87,9 +87,9 @@ Pedido do autor: implementar a função no projeto, com **o caminho aparecendo j
 - **Métricas da rede**, de literatura de caminhabilidade e sem regra nova:
   - extensão alcançável (km);
   - área alcançável (km², polígono do `/isochrone`);
-  - *pedshed ratio*: área alcançável ÷ área do círculo andado em linha reta no mesmo tempo e no ritmo escolhido;
+  - *pedshed ratio*: área alcançável ÷ área do círculo andado em linha reta no mesmo tempo e na velocidade escolhida;
   - densidade de cruzamentos: pontas compartilhadas por 3 ou mais trechos, por km².
-- **API:** `GET /api/caminhabilidade?lat=&lon=&raio=&ritmo=&calcada=&luz=&cadeira=` devolve:
+- **API:** `GET /api/caminhabilidade?lat=&lon=&raio=&vel=&calcada=&luz=&cadeira=` devolve:
   - os trechos (GeoJSON);
   - as métricas;
   - o tempo a pé das unidades no alcance (matriz `sources_to_targets` do Valhalla).
@@ -107,3 +107,13 @@ Pedido do autor: implementar a função no projeto, com **o caminho aparecendo j
 - A declividade herda a resolução do SRTM: bom para ladeiras de quarteirão, ruim para degraus e rampas curtas.
 - As tags do OSM em MG são esparsas fora das capitais. As métricas OSM mostram sempre a parcela "sem informação", para a falta de dado não parecer ausência do item.
 - Índice composto (iCam 2.0) e métricas de setor no mapa de MG (coroplético) ficam para outra etapa.
+
+## Atualização (2026-12-29): controles deslizantes
+
+A pedido do autor, a velocidade deixou de ser uma escolha entre três botões e virou um controle deslizante.
+
+- A faixa vai do ritmo lento ao rápido já decididos (3 a 6 km/h); o padrão continua 5,1 km/h. O tempo máximo **não** muda com a velocidade: segue o raio a 5,1 km/h, com teto de 20 min.
+- A API recebe `vel` (km/h). `ritmo=lento|normal|rapido` continua aceito, na API e nos links do site já compartilhados.
+- O raio usa o mesmo controle, mas anda pelas seis distâncias existentes (0,5 a 100 km), não por valores intermediários.
+- O recálculo só acontece ao soltar o controle, para não disparar uma consulta ao Valhalla por passo.
+- No painel, "Unidades" e "Andar a pé" são abas; abrir a segunda liga a camada.

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { ehRitmo, LISTA_RITMOS } from '@webgissus/domain';
+import { lerVelocidade, LISTA_RITMOS, VELOCIDADE_KMH } from '@webgissus/domain';
 import type {
   CategoriaSlug,
   CriteriosCaminhada,
@@ -214,13 +214,17 @@ export function parseCaminhabilidade(q: Record<string, Texto>): CaminhabilidadeP
   if (raioKm <= 0 || raioKm > RAIO_CAMINHADA_KM.max) {
     throw new BadRequestException(`raio deve ser maior que 0 e no máximo ${RAIO_CAMINHADA_KM.max} km`);
   }
-  const ritmo = q.ritmo === undefined || q.ritmo === '' ? 'normal' : q.ritmo;
-  if (!ehRitmo(ritmo)) throw new BadRequestException(`ritmo deve ser um de: ${LISTA_RITMOS.join(', ')}`);
+  const velocidadeKmh = lerVelocidade(q.vel, q.ritmo);
+  if (velocidadeKmh === null) {
+    throw new BadRequestException(
+      `vel deve estar entre ${VELOCIDADE_KMH.min} e ${VELOCIDADE_KMH.max} km/h (ou ritmo: ${LISTA_RITMOS.join(', ')})`,
+    );
+  }
   return {
     ...coord,
     raioKm,
     criterios: {
-      ritmo,
+      velocidadeKmh,
       calcada: parseBooleano01(q.calcada, 'calcada'),
       iluminacao: parseBooleano01(q.luz, 'luz'),
       cadeiraDeRodas: parseBooleano01(q.cadeira, 'cadeira'),

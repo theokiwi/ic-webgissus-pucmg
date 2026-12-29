@@ -208,7 +208,7 @@ export interface RotaDTO {
 }
 
 /**
- * GET /api/caminhabilidade?lat=&lon=&raio=&ritmo=&calcada=0|1&luz=0|1&cadeira=0|1 (ADR 0014).
+ * GET /api/caminhabilidade?lat=&lon=&raio=&vel=&calcada=0|1&luz=0|1&cadeira=0|1 (ADR 0014).
  * `raio` é o raio do "Perto de mim" em km; o tempo máximo sai de tempoMaximoCaminhadaMin(raio).
  */
 export interface CaminhabilidadeDTO {

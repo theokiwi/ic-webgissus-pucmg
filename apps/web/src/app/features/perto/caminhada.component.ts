@@ -10,6 +10,7 @@ import {
   ROTULOS_LISURA,
   ROTULOS_SUPERFICIE,
   TETO_CAMINHADA_MIN,
+  VELOCIDADE_KMH,
   VELOCIDADE_REFERENCIA_KMH,
   tempoMaximoCaminhadaMin,
   type ClasseLisura,
@@ -26,6 +27,7 @@ import {
   SEM_DADO,
 } from '../../core/caminhada';
 import { EstadoService } from '../../core/estado.service';
+import { DeslizanteComponent } from '../../shared/deslizante.component';
 import { decimal, distancia, numero } from '../../shared/formatadores';
 import { LegendaComponent } from '../../shared/legenda.component';
 
@@ -69,67 +71,53 @@ const pct = (f: number | null | undefined, casas = 0): string =>
 /** Ruas alcançáveis a pé e métricas de caminhabilidade no painel "Perto de mim" (ADR 0014). */
 @Component({
   selector: 'app-caminhada',
-  imports: [LegendaComponent, NgTemplateOutlet],
+  imports: [DeslizanteComponent, LegendaComponent, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (estado.rotasDisponiveis()) {
       <section class="ape" aria-labelledby="titulo-ape">
-        <label class="interruptor">
-          <input type="checkbox" role="switch" [checked]="r().ape" (change)="estado.definirCaminhada($any($event.target).checked)" />
+        <label class="chave principal">
           <span>
-            <b id="titulo-ape">Ruas a pé</b>
-            <span class="muted"> · até {{ tempoMax() }} min caminhando</span>
+            <b id="titulo-ape">Ruas que dá para alcançar a pé</b>
+            <span class="muted">em até {{ tempoMax() }} min, pelas ruas e caminhos</span>
           </span>
+          <input type="checkbox" role="switch" [checked]="r().ape" (change)="estado.definirCaminhada($any($event.target).checked)" />
         </label>
-        <p class="muted nota">
-          Ruas e caminhos que dá para alcançar andando pela rede a partir do ponto, no tempo de percorrer o raio a
-          {{ velocidadeRef }} km/h (no máximo {{ teto }} min).
-        </p>
 
         @if (r().ape) {
-          <h3 class="sub" id="titulo-ritmo">Ritmo</h3>
-          <ul class="chips" aria-labelledby="titulo-ritmo">
-            @for (id of ritmos; track id) {
-              <li>
-                <button
-                  type="button"
-                  class="chip"
-                  [class.ativo]="r().ritmo === id"
-                  [attr.aria-pressed]="r().ritmo === id"
-                  (click)="estado.definirRitmo(id)"
-                >
-                  {{ rotuloRitmo(id) }}
-                </button>
-              </li>
-            }
-          </ul>
+          <app-deslizante
+            rotulo="Velocidade ao caminhar"
+            [valor]="r().velocidade"
+            [min]="faixa.min"
+            [max]="faixa.max"
+            [passo]="faixa.passo"
+            [marcas]="marcas"
+            [formatar]="formatarVelocidade"
+            (mudar)="estado.definirVelocidade($event)"
+          />
 
           <fieldset class="criterios">
             <legend class="sub">Preferências do caminho</legend>
-            <label><input type="checkbox" [checked]="r().calcada" (change)="estado.alternarCriterio('calcada')" /> Preferir calçadas e vias de pedestre</label>
-            <label><input type="checkbox" [checked]="r().luz" (change)="estado.alternarCriterio('luz')" /> Preferir ruas iluminadas</label>
-            <label>
-              <input type="checkbox" [checked]="r().cadeira" (change)="estado.alternarCriterio('cadeira')" /> Cadeira de rodas
-              <span class="muted">(evita escadas e rampas acima de 8,33%)</span>
+            <label class="chave">
+              <span>Calçadas e vias de pedestre</span>
+              <input type="checkbox" role="switch" [checked]="r().calcada" (change)="estado.alternarCriterio('calcada')" />
+            </label>
+            <label class="chave">
+              <span>Ruas iluminadas</span>
+              <input type="checkbox" role="switch" [checked]="r().luz" (change)="estado.alternarCriterio('luz')" />
+            </label>
+            <label class="chave">
+              <span>Cadeira de rodas <span class="muted">evita escadas e rampas acima de 8,33%</span></span>
+              <input type="checkbox" role="switch" [checked]="r().cadeira" (change)="estado.alternarCriterio('cadeira')" />
             </label>
           </fieldset>
 
-          <h3 class="sub" id="titulo-cor-ruas">Cor das ruas</h3>
-          <ul class="chips" aria-labelledby="titulo-cor-ruas">
+          <h3 class="sub" id="titulo-cor-ruas">Colorir as ruas por</h3>
+          <div class="grade-opcoes" role="group" aria-labelledby="titulo-cor-ruas">
             @for (c of coresRuas; track c.id) {
-              <li>
-                <button
-                  type="button"
-                  class="chip"
-                  [class.ativo]="r().corRuas === c.id"
-                  [attr.aria-pressed]="r().corRuas === c.id"
-                  (click)="estado.definirCorRuas(c.id)"
-                >
-                  {{ c.rotulo }}
-                </button>
-              </li>
+              <button type="button" [attr.aria-pressed]="r().corRuas === c.id" (click)="estado.definirCorRuas(c.id)">{{ c.rotulo }}</button>
             }
-          </ul>
+          </div>
           @if (legenda(); as itens) {
             <app-legenda [titulo]="rotuloCor()" [itens]="itens" />
           } @else {
@@ -151,20 +139,19 @@ const pct = (f: number | null | undefined, casas = 0): string =>
           }
 
           @if (m(); as m) {
-            <h3 class="titulo-metricas">Métricas de caminhabilidade</h3>
-            <p class="muted nota">Medidas sobre as ruas alcançáveis acima, com os critérios escolhidos.</p>
-
-            <details open>
-              <summary>Rede a pé</summary>
-              <dl class="numeros">
-                <div><dt>Extensão alcançável</dt><dd>{{ distancia(m.rede.extensaoM) }}</dd></div>
-                <div><dt>Área alcançável</dt><dd>{{ m.rede.areaKm2 === null ? '—' : decimal(m.rede.areaKm2, 2) + ' km²' }}</dd></div>
-                <div>
-                  <dt>Pedshed</dt>
-                  <dd>{{ pct(m.rede.pedshed) }}</dd>
-                </div>
-                <div><dt>Cruzamentos</dt><dd>{{ m.rede.cruzamentosPorKm2 === null ? '—' : numero(m.rede.cruzamentosPorKm2) + ' por km²' }}</dd></div>
-              </dl>
+            <h3 class="titulo-metricas">Como é andar por aqui</h3>
+            <dl class="cartoes" [class.antigo]="estado.caminhada.carregando()">
+              <div><dt>Ruas alcançáveis</dt><dd>{{ distancia(m.rede.extensaoM) }}</dd></div>
+              <div><dt>Área alcançável</dt><dd>{{ m.rede.areaKm2 === null ? '—' : decimal(m.rede.areaKm2, 2) + ' km²' }}</dd></div>
+              <div><dt>Pedshed</dt><dd>{{ pct(m.rede.pedshed) }}</dd></div>
+              <div><dt>Cruzamentos por km²</dt><dd>{{ m.rede.cruzamentosPorKm2 === null ? '—' : numero(m.rede.cruzamentosPorKm2) }}</dd></div>
+            </dl>
+            <details>
+              <summary>O que esses números querem dizer</summary>
+              <p class="muted nota">
+                O tempo máximo é o de percorrer o raio de busca a {{ velocidadeRef }} km/h, com teto de {{ teto }} min. A velocidade
+                escolhida muda quanto se anda nesse tempo.
+              </p>
               <p class="muted nota">
                 Pedshed: área alcançada andando pelas ruas ÷ área do círculo que se andaria em linha reta no mesmo tempo. Quanto
                 mais perto de 100%, mais direta e conectada é a rede. Cruzamentos: encontros de 3 ou mais ruas.
@@ -279,28 +266,24 @@ const pct = (f: number | null | undefined, casas = 0): string =>
   `,
   styles: `
     :host { display: block; }
-    .ape { margin: 0.75rem 0 0.25rem; padding: 0.5rem 0.75rem; border: 1px solid var(--borda); border-radius: 8px; }
-    .interruptor { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
-    .interruptor input { width: 20px; height: 20px; accent-color: var(--primaria); }
+    .ape { display: flex; flex-direction: column; gap: 0.75rem; }
+    .principal { padding-bottom: 0.5rem; border-bottom: 1px solid var(--borda); }
+    .principal .muted { display: block; }
     .nota { font-size: 0.75rem; margin: 0.25rem 0; }
-    .sub { font-size: 0.875rem; margin: 0.5rem 0 0.25rem; padding: 0; }
-    .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.75rem;
-      border: 1px solid var(--borda-forte); border-radius: 22px; background: var(--superficie);
-      color: var(--texto); font: inherit; font-size: 0.8125rem; cursor: pointer;
-    }
-    .chip.ativo { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); background: var(--destaque); font-weight: 600; }
-    .criterios { border: 0; margin: 0.25rem 0; padding: 0; }
-    .criterios legend { font-weight: 600; }
-    .criterios label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; min-height: 40px; font-size: 0.875rem; cursor: pointer; }
-    .criterios input { width: 18px; height: 18px; accent-color: var(--primaria); }
-    app-legenda { display: block; margin: 0.5rem 0; }
-    .legenda-tempo { font-size: 0.8125rem; margin: 0.5rem 0; }
+    .sub { font-size: 0.875rem; font-weight: 600; margin: 0; padding: 0; }
+    .criterios { border: 0; margin: 0; padding: 0; }
+    .criterios .muted { display: block; font-size: 0.75rem; }
+    .cartoes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0; }
+    .cartoes div { padding: 0.5rem 0.625rem; border-radius: 10px; background: var(--destaque); }
+    .cartoes dt { font-size: 0.75rem; color: var(--texto-suave); }
+    .cartoes dd { margin: 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .antigo { opacity: 0.5; }
+    app-legenda { display: block; }
+    .legenda-tempo { font-size: 0.8125rem; }
     .rampa { display: block; height: 12px; border-radius: 3px; margin: 0.25rem 0 0.1rem; }
     .extremos { display: flex; justify-content: space-between; font-size: 0.75rem; }
-    .status p { margin: 0.5rem 0; font-size: 0.8125rem; }
-    .titulo-metricas { font-size: 1rem; margin: 0.75rem 0 0; }
+    .status p { margin: 0; font-size: 0.8125rem; }
+    .titulo-metricas { font-size: 1rem; margin: 0; }
     details { border-top: 1px solid var(--borda); padding: 0.25rem 0; }
     summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; font-size: 0.9375rem; }
     h4 { font-size: 0.8125rem; margin: 0.5rem 0 0.25rem; }
@@ -327,7 +310,9 @@ const pct = (f: number | null | undefined, casas = 0): string =>
 })
 export class CaminhadaComponent {
   protected readonly estado = inject(EstadoService);
-  protected readonly ritmos = LISTA_RITMOS;
+  protected readonly faixa = VELOCIDADE_KMH;
+  protected readonly marcas = LISTA_RITMOS.map((id) => ({ valor: RITMOS[id].kmh, rotulo: RITMOS[id].rotulo }));
+  protected readonly formatarVelocidade = (kmh: number): string => `${decimal(kmh, 1)} km/h`;
   protected readonly coresRuas = CORES_RUAS;
   protected readonly gradiente = GRADIENTE_TEMPO;
   protected readonly velocidadeRef = decimal(VELOCIDADE_REFERENCIA_KMH, 1);
@@ -346,11 +331,6 @@ export class CaminhadaComponent {
     const modo = this.r().corRuas;
     return modo === 'tempo' ? null : legendaRuas(modo);
   });
-
-  protected rotuloRitmo(id: (typeof LISTA_RITMOS)[number]): string {
-    const r = RITMOS[id];
-    return `${r.rotulo} · ${decimal(r.kmh, r.kmh % 1 ? 1 : 0)} km/h`;
-  }
 
   protected readonly declividade = computed<Fatia[]>(() => {
     const d = this.m()?.declividade;

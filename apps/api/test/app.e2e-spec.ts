@@ -419,10 +419,10 @@ describe('caminhabilidade (ADR 0014)', () => {
   const q = '/api/caminhabilidade?lat=-19.95&lon=-43.95&raio=1';
 
   it('ruas alcançadas com atributos do OSM, declividade, Censo e tempo a pé das unidades', async () => {
-    const r = await http().get(`${q}&ritmo=lento&cadeira=1`).expect(200);
-    // 1 km a 5,1 km/h = 11,8 min → 12 min, qualquer que seja o ritmo.
+    const r = await http().get(`${q}&vel=3&cadeira=1`).expect(200);
+    // 1 km a 5,1 km/h = 11,8 min → 12 min, qualquer que seja a velocidade.
     expect(r.body.tempoMaxS).toBe(720);
-    expect(r.body.criterios).toEqual({ ritmo: 'lento', calcada: false, iluminacao: false, cadeiraDeRodas: true });
+    expect(r.body.criterios).toEqual({ velocidadeKmh: 3, calcada: false, iluminacao: false, cadeiraDeRodas: true });
     expect(r.body.elevacao).toBe(true);
 
     const [norte, leste] = r.body.trechos.features.map((f: any) => f.properties);

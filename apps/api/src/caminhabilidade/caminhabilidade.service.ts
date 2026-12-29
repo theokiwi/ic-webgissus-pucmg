@@ -8,7 +8,6 @@ import { ConfigService } from '@nestjs/config';
 import {
   agregarEntorno,
   classificarDeclividade,
-  RITMOS,
   tempoMaximoCaminhadaMin,
   type CaminhabilidadeDTO,
   type TempoUnidadeDTO,
@@ -80,7 +79,7 @@ export class CaminhabilidadeService {
   async calcular({ lat, lon, raioKm, criterios }: CaminhabilidadeParams): Promise<CaminhabilidadeDTO> {
     const tempoMaxMin = tempoMaximoCaminhadaMin(raioKm);
     const tempoMaxS = tempoMaxMin * 60;
-    const velocidadeKmh = RITMOS[criterios.ritmo].kmh;
+    const velocidadeKmh = criterios.velocidadeKmh;
     const perfil = { costing: 'pedestrian', costing_options: { pedestrian: opcoesPedestre(criterios) } };
     // A origem só se prende a uma via dentro do próprio raio: mais longe, a caminhada desenhada
     // começaria num lugar que a pessoa não alcança (Valhalla responde 171 → 422).

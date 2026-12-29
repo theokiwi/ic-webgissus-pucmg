@@ -1,6 +1,5 @@
 import {
   DECLIVIDADE_MAX_CADEIRA,
-  RITMOS,
   type CriteriosCaminhada,
 } from '@webgissus/domain';
 
@@ -27,7 +26,7 @@ export const USE_LIT_PREFERE_ILUMINADA = 1;
 /** costing_options.pedestrian do Valhalla para os critérios escolhidos. */
 export function opcoesPedestre(c: CriteriosCaminhada): Record<string, number | string> {
   return {
-    walking_speed: RITMOS[c.ritmo].kmh,
+    walking_speed: c.velocidadeKmh,
     ...(c.calcada ? { sidewalk_factor: FATOR_PREFERE_CALCADA, walkway_factor: FATOR_PREFERE_CALCADA } : {}),
     ...(c.iluminacao ? { use_lit: USE_LIT_PREFERE_ILUMINADA } : {}),
     ...(c.cadeiraDeRodas ? { type: 'wheelchair', max_grade: DECLIVIDADE_MAX_CADEIRA } : {}),

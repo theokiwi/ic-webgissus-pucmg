@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   agregarEntorno,
   classificarDeclividade,
-  ehRitmo,
+  lerVelocidade,
+  normalizarVelocidade,
   tempoMaximoCaminhadaMin,
   type FacesEntorno,
 } from './caminhabilidade.js';
@@ -28,10 +29,24 @@ describe('tempoMaximoCaminhadaMin', () => {
   });
 });
 
-describe('ehRitmo', () => {
-  it('aceita só os três ritmos', () => {
-    expect(ehRitmo('lento')).toBe(true);
-    expect(ehRitmo('corrida')).toBe(false);
+describe('velocidade a pé', () => {
+  it('arredonda para 0,1 km/h e recusa fora de 3 a 6 km/h', () => {
+    expect(normalizarVelocidade(4.234)).toBe(4.2);
+    expect(normalizarVelocidade(3)).toBe(3);
+    expect(normalizarVelocidade(6)).toBe(6);
+    expect(normalizarVelocidade(2.9)).toBeNull();
+    expect(normalizarVelocidade(6.1)).toBeNull();
+    expect(normalizarVelocidade(Number.NaN)).toBeNull();
+  });
+
+  it('lê `vel`, aceita os links antigos com `ritmo` e tem 5,1 km/h como padrão', () => {
+    expect(lerVelocidade('4.5', null)).toBe(4.5);
+    expect(lerVelocidade('4.5', 'lento')).toBe(4.5);
+    expect(lerVelocidade(null, 'lento')).toBe(3);
+    expect(lerVelocidade('', 'rapido')).toBe(6);
+    expect(lerVelocidade(undefined, undefined)).toBe(5.1);
+    expect(lerVelocidade('12', null)).toBeNull();
+    expect(lerVelocidade(null, 'corrida')).toBeNull();
   });
 });
 
