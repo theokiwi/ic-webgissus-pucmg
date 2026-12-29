@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { COR_PROTEGIDA, USO_SOLO, VIAS } from '../../core/camadas-osm';
 import { EXAGEROS, PreferenciasMapaService, type CamadasOsm } from '../../core/preferencias-mapa.service';
 import { VersaoService } from '../../core/versao.service';
+import { DeslizanteComponent } from '../../shared/deslizante.component';
 import { RuaService } from '../rua/rua.service';
 
 /**
@@ -10,11 +11,11 @@ import { RuaService } from '../rua/rua.service';
  */
 @Component({
   selector: 'app-controles-mapa',
+  imports: [DeslizanteComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.aberto]': 'aberto()', '(document:keydown.escape)': 'aberto.set(false)' },
   template: `
-    <button type="button" class="ferramentas" [attr.aria-expanded]="expandido()" aria-controls="ferramentas-mapa"
-      (click)="expandido.set(!expandido()); aberto.set(false)">Opções {{ expandido() ? '−' : '+' }}</button>
-    <div class="pilha" id="ferramentas-mapa" [class.expandida]="expandido()">
+    <div class="hud pilha" role="group" aria-label="Ferramentas do mapa">
       <button type="button" class="ctl modo" (click)="alternarModo()" [attr.aria-label]="prefs.modo() === '3d' ? 'Voltar ao mapa 2D' : 'Ver em 3D'" [title]="prefs.modo() === '3d' ? 'Voltar ao mapa 2D' : 'Ver em 3D'">
         {{ prefs.modo() === '3d' ? '2D' : '3D' }}
       </button>
@@ -29,11 +30,6 @@ import { RuaService } from '../rua/rua.service';
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       }
-      @if (versao.versao(); as v) {
-        <button type="button" class="ctl versao" (click)="versao.abrirEscolha()" title="Trocar a versão do mapa" aria-label="Versão {{ v }}: trocar">
-          {{ v === 'completa' ? 'Completa' : 'Gratuita' }}
-        </button>
-      }
     </div>
 
     @if (aberto()) {
@@ -45,19 +41,18 @@ import { RuaService } from '../rua/rua.service';
 
         <fieldset>
           <legend>Visão</legend>
-          <div class="seg">
-            <button type="button" [class.on]="prefs.modo() === '2d'" (click)="prefs.modo.set('2d')">Mapa 2D</button>
-            <button type="button" [class.on]="prefs.modo() === '3d'" (click)="prefs.modo.set('3d')">Mapa 3D</button>
+          <div class="segmentado">
+            <button type="button" [attr.aria-pressed]="prefs.modo() === '2d'" (click)="prefs.modo.set('2d')">Mapa 2D</button>
+            <button type="button" [attr.aria-pressed]="prefs.modo() === '3d'" (click)="prefs.modo.set('3d')">Mapa 3D</button>
           </div>
         </fieldset>
 
         <fieldset>
           <legend>Camadas do OpenStreetMap</legend>
           @for (c of camadasOsm; track c.chave) {
-            <label class="linha">
-              <input type="checkbox" [checked]="prefs.camadas()[c.chave]" (change)="prefs.alternarCamada(c.chave)" />
-              <span class="amostra" [style.background]="c.cor"></span>
-              {{ c.rotulo }}
+            <label class="interruptor">
+              <span class="nome-camada"><span class="amostra" [style.background]="c.cor"></span>{{ c.rotulo }}</span>
+              <input type="checkbox" role="switch" [checked]="prefs.camadas()[c.chave]" (change)="prefs.alternarCamada(c.chave)" />
             </label>
           }
           @if (prefs.camadas().usoSolo) {
@@ -72,91 +67,68 @@ import { RuaService } from '../rua/rua.service';
         @if (prefs.modo() === '3d') {
           <fieldset>
             <legend>Mapa 3D</legend>
-            <div class="seg">
-              <button type="button" [class.on]="o().base === 'satelite'" (click)="prefs.definir3d('base', 'satelite')">Satélite</button>
-              <button type="button" [class.on]="o().base === 'ruas'" (click)="prefs.definir3d('base', 'ruas')">Ruas</button>
+            <div class="segmentado">
+              <button type="button" [attr.aria-pressed]="o().base === 'satelite'" (click)="prefs.definir3d('base', 'satelite')">Satélite</button>
+              <button type="button" [attr.aria-pressed]="o().base === 'ruas'" (click)="prefs.definir3d('base', 'ruas')">Ruas</button>
             </div>
-            <label class="linha">
-              <input type="checkbox" [checked]="o().predios" (change)="prefs.definir3d('predios', !o().predios)" />
-              {{ versao.completa() ? 'Prédios fotorrealistas (Google)' : 'Prédios 3D (OpenStreetMap)' }}
+            <label class="interruptor">
+              {{ versao.completa() ? 'Prédios fotorrealistas (Google)' : 'Prédios (OpenStreetMap)' }}
+              <input type="checkbox" role="switch" [checked]="o().predios" (change)="prefs.definir3d('predios', !o().predios)" />
             </label>
-            <label class="linha">
-              Relevo
-              <select [value]="o().exagero" (change)="mudarExagero($event)">
-                @for (e of exageros; track e) {
-                  <option [value]="e">{{ e === 1 ? 'real' : 'exagerado ' + e.toString().replace('.', ',') + '×' }}</option>
-                }
-              </select>
-            </label>
-            <label class="linha">
-              <input type="checkbox" [checked]="o().luzSolar" (change)="prefs.definir3d('luzSolar', !o().luzSolar)" />
+            <app-deslizante rotulo="Exagero do relevo" [valor]="exageros.indexOf($any(o().exagero))" [min]="0" [max]="exageros.length - 1"
+              [marcas]="marcasExagero" [formatar]="formatarExagero" (mudar)="prefs.definir3d('exagero', exageros[$event])" />
+            <label class="interruptor">
               Luz do sol pela hora
+              <input type="checkbox" role="switch" [checked]="o().luzSolar" (change)="prefs.definir3d('luzSolar', !o().luzSolar)" />
             </label>
             @if (o().luzSolar) {
-              <label class="linha">
-                <span class="hora">{{ horaTexto() }}</span>
-                <input type="range" min="5" max="19" step="0.25" [value]="o().hora" (input)="mudarHora($event)" aria-label="Hora do dia" />
-              </label>
+              <app-deslizante rotulo="Hora do dia" [valor]="o().hora" [min]="5" [max]="19" [passo]="0.25" [formatar]="horaTexto" (mudar)="prefs.definir3d('hora', $event)" />
             }
           </fieldset>
         }
 
         <fieldset>
           <legend>Versão</legend>
-          <div class="seg">
-            <button type="button" [class.on]="versao.versao() === 'gratuita'" (click)="versao.escolher('gratuita')">Gratuita</button>
-            <button type="button" [class.on]="versao.versao() === 'completa'" (click)="versao.escolher('completa')">Completa</button>
+          <div class="segmentado">
+            <button type="button" [attr.aria-pressed]="versao.versao() === 'gratuita'" (click)="versao.escolher('gratuita')">Gratuita</button>
+            <button type="button" [attr.aria-pressed]="versao.versao() === 'completa'" (click)="versao.escolher('completa')">Completa</button>
           </div>
         </fieldset>
       </section>
     }
   `,
   styles: `
-    :host { position: absolute; z-index: 6; top: 164px; right: 10px; display: block; }
-    .pilha { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+    :host { position: absolute; z-index: 6; top: calc(var(--topo) + 192px); right: 12px; display: block; }
+    :host(.aberto) { z-index: 20; }
+    .pilha { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; }
     .ctl {
-      width: 36px; height: 36px; display: grid; place-items: center; padding: 0; cursor: pointer;
-      background: #fff; color: #263238; border: 0; border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); font: 700 0.8125rem/1 system-ui, sans-serif;
+      width: 44px; height: 44px; display: grid; place-items: center; padding: 0; cursor: pointer;
+      background: none; color: inherit; border: 0; font: 700 0.875rem/1 system-ui, sans-serif;
     }
-    .ctl:hover { background: #f2f2f2; }
-    .ctl.ativo { background: #1565c0; color: #fff; }
-    .ctl.modo { color: #1565c0; }
-    .ctl.versao { width: auto; height: 28px; padding: 0 8px; font-size: 0.6875rem; letter-spacing: 0.02em; color: #1565c0; }
+    .ctl + .ctl { border-top: 1px solid var(--hud-realce); }
+    .ctl:hover { background: var(--hud-realce); }
+    .ctl:focus-visible { outline-offset: -3px; }
+    .ctl.ativo, .ctl[aria-expanded='true'] { background: var(--menta); color: var(--menta-texto); }
     .menu {
-      position: absolute; top: 0; right: 46px; width: min(300px, calc(100vw - 70px)); max-height: calc(100dvh - 150px); overflow: auto;
-      background: var(--superficie); color: var(--texto); border-radius: 12px; padding: 0.5rem 0.75rem 0.75rem; box-shadow: 0 4px 20px rgba(0,0,0,.35);
+      position: absolute; top: -192px; right: 52px; width: min(320px, calc(100vw - 76px)); max-height: calc(100dvh - var(--topo) - 24px); overflow: auto;
+      background: var(--superficie); color: var(--texto); border-radius: 16px; padding: 0.5rem 1rem 1rem; box-shadow: 0 10px 34px rgba(6, 20, 34, 0.35);
     }
     header { display: flex; align-items: center; justify-content: space-between; }
     h2 { margin: 0; font-size: 0.9375rem; }
     .fechar { min-width: 36px; min-height: 36px; font-size: 1.375rem; border: 0; background: none; color: inherit; cursor: pointer; }
     fieldset { border: 0; border-top: 1px solid var(--borda); margin: 0.5rem 0 0; padding: 0.5rem 0 0; }
     legend { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; opacity: 0.75; padding: 0; }
-    .linha { display: flex; align-items: center; gap: 0.5rem; min-height: 36px; font-size: 0.875rem; }
-    .linha select, .linha input[type=range] { margin-left: auto; }
-    .seg { display: flex; gap: 4px; margin: 0.25rem 0; }
-    .seg button { flex: 1; min-height: 34px; border: 1px solid var(--borda-forte); background: var(--superficie); color: inherit; border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.8125rem; }
-    .seg button.on { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+    .segmentado { margin: 0.375rem 0; }
     .amostra { display: inline-block; width: 14px; height: 14px; border-radius: 3px; flex: none; }
     .legenda { list-style: none; margin: 0 0 0.25rem 1.5rem; padding: 0; font-size: 0.8125rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
     .legenda li { display: flex; align-items: center; gap: 0.375rem; }
-    .hora { min-width: 3.5rem; font-variant-numeric: tabular-nums; }
-    .ferramentas { display: none; }
-    fieldset, .linha select, .linha input { min-width: 0; }
-    @media (max-width: 900px), (max-height: 530px) {
-      :host { top: 6px !important; right: 54px; z-index: 10; }
-      .ferramentas { display: block; min-height: 44px; width: 92px; border-radius: 12px; border: 1px solid var(--borda);
-        background: white; font: 600 .875rem system-ui; color: #0c326f; cursor: pointer; }
-      .pilha { display: none; }
-      .pilha.expandida {
-        display: flex; position: absolute; right: -46px; top: 50px; width: max-content;
-        flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 16px); padding: 8px; gap: 6px;
-        border-radius: 12px; background: white; box-shadow: 0 3px 14px #102d5733;
-      }
-      .ctl, .fechar, .seg button { min-width: 44px; min-height: 44px; }
-      .menu { right: -46px; top: 50px; width: min(340px, calc(100vw - 16px)); max-height: calc(100dvh - 132px); }
-      .linha, .seg { flex-wrap: wrap; }
-      .linha select, .linha input[type=range] { max-width: 100%; }
-      .legenda { grid-template-columns: 1fr; }
+    .nome-camada { display: flex; align-items: center; gap: 0.5rem; }
+    app-deslizante { margin: 0.25rem 0; }
+    fieldset { min-width: 0; }
+    @media (max-width: 900px) {
+      /* Sem os botões de zoom, a coluna do mapa tem só bússola e localização. */
+      :host { top: calc(var(--topo) + 104px); right: 12px; }
+      .menu { position: fixed; z-index: 20; inset: auto 8px 8px 8px; width: auto; max-height: calc(100dvh - var(--topo) - 16px); }
     }
   `,
 })
@@ -168,7 +140,6 @@ export class ControlesMapaComponent {
   readonly girando = input(false);
   readonly girar = output<boolean>();
 
-  protected readonly expandido = signal(false);
   protected readonly aberto = signal(false);
   protected readonly o = this.prefs.opcoes3d;
   protected readonly exageros = EXAGEROS;
@@ -179,26 +150,17 @@ export class ControlesMapaComponent {
     { chave: 'usoSolo', rotulo: 'Uso do solo', cor: USO_SOLO[0].cor },
   ];
 
-  protected readonly horaTexto = computed(() => {
-    const h = this.o().hora;
-    return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-  });
+  protected readonly marcasExagero = EXAGEROS.map((e, valor) => ({ valor, rotulo: e === 1 ? 'Real' : `${String(e).replace('.', ',')}×` }));
+  protected readonly formatarExagero = (i: number): string => this.marcasExagero[i].rotulo;
+  protected readonly horaTexto = (h: number): string =>
+    `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
   protected alternarModo(): void {
     this.prefs.modo.update((m) => (m === '3d' ? '2d' : '3d'));
   }
 
   protected alternarEscolhaRua(): void {
-    this.expandido.set(false);
     this.aberto.set(false);
     this.rua.escolhendo.update((v) => !v);
-  }
-
-  protected mudarExagero(e: Event): void {
-    this.prefs.definir3d('exagero', Number((e.target as HTMLSelectElement).value));
-  }
-
-  protected mudarHora(e: Event): void {
-    this.prefs.definir3d('hora', Number((e.target as HTMLInputElement).value));
   }
 }

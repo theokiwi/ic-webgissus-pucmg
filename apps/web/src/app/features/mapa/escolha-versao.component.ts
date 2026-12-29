@@ -18,7 +18,7 @@ import { VersaoService, type Versao } from '../../core/versao.service';
             <button type="button" class="fechar" (click)="versao.fecharEscolha()" aria-label="Fechar">×</button>
           }
         </header>
-        <p class="sub">Dá para trocar depois no botão “{{ atual() === 'completa' ? 'Completa' : 'Gratuita' }}”, ao lado do mapa.</p>
+        <p class="sub">Dá para trocar depois em “Camadas e opções”, ao lado do mapa.</p>
         <div class="opcoes">
           <button type="button" class="opcao" [class.atual]="atual() === 'gratuita'" [attr.aria-pressed]="atual() === 'gratuita'" (click)="escolher('gratuita')">
             <strong>Versão gratuita @if (atual() === 'gratuita') {<em>em uso</em>}</strong>

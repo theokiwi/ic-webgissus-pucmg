@@ -23,7 +23,7 @@ describe('App', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     const clicar = (seletor: string, texto: string) => {
-      const botao = Array.from(el.querySelectorAll<HTMLButtonElement>(seletor))
+      const botao = Array.from(el.querySelectorAll<HTMLElement>(seletor))
         .find(b => b.textContent.trim() === texto);
       expect(botao).toBeDefined();
       botao!.click();
@@ -31,8 +31,8 @@ describe('App', () => {
     };
     expect(el.querySelector('#busca-lugar')).toBeTruthy();
     expect(el.querySelector('.resumo')).toBeNull();
-    clicar('nav button', 'Dados de MG');
-    expect(el.querySelector('h1')?.textContent).toContain('WebGIS SUS-MG');
+    clicar('nav a', 'Dados de MGDados');
+    expect(el.querySelector('h1')?.textContent).toContain('Dados de Minas Gerais');
     expect(el.querySelector('.resumo')).toBeTruthy();
     clicar('.modos button', 'Mapa');
     expect(el.querySelectorAll('.abas button')).toHaveLength(4);

@@ -8,8 +8,18 @@
   --destaque: #eef4fb;
   --erro: #b3261e;
   --foco: #0b57d0;
+  /* Barra e ferramentas flutuantes sobre o mapa */
+  --hud: rgba(13, 32, 52, 0.94);
+  --hud-texto: #eaf3fb;
+  --hud-realce: rgba(255, 255, 255, 0.12);
+  --menta: #7ff0d3;
+  --menta-texto: #06281f;
+  /* Altura ocupada pela barra: painéis e ferramentas começam abaixo dela. */
+  --topo: 76px;
   color-scheme: light;
 }
+
+@media (max-width: 900px) { :root { --topo: 72px; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -43,6 +53,7 @@ select, input[type='search'], input[type='text'] {
   min-height: 46px; padding: 0 1rem; border: 0; border-radius: 24px; font: inherit; font-weight: 600;
   background: var(--primaria); color: #fff; cursor: pointer;
 }
+.btn.mini { min-height: 40px; padding: 0 0.875rem; font-size: 0.8125rem; white-space: nowrap; flex: none; }
 .btn.sec { background: var(--superficie); color: var(--primaria); border: 1px solid var(--primaria); }
 
 .lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--borda); }
@@ -54,6 +65,9 @@ select, input[type='search'], input[type='text'] {
 .lista li > button:hover { background: var(--destaque); }
 .lista li > button b { margin-left: auto; }
 .lista li > button .muted { font-size: 0.8125rem; flex-basis: 100%; padding-left: 20px; }
+
+/* Peça flutuante escura. Sem desfoque do fundo: ele obrigaria a placa de vídeo a refazer a área a cada quadro do mapa. */
+.hud { background: var(--hud); color: var(--hud-texto); border-radius: 16px; box-shadow: 0 6px 22px rgba(6, 20, 34, 0.28); --foco: var(--menta); }
 
 /* Escolha única entre 2 ou 3 opções curtas. */
 .segmentado { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--destaque); border: 1px solid var(--borda); }
@@ -73,16 +87,16 @@ select, input[type='search'], input[type='text'] {
 .grade-opcoes button[aria-pressed='true'] { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); background: var(--destaque); font-weight: 600; }
 
 /* Liga/desliga: a linha inteira é clicável. */
-.chave { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; font-size: 0.875rem; cursor: pointer; }
-.chave input[role='switch'] {
+.interruptor { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; font-size: 0.875rem; cursor: pointer; }
+.interruptor input[role='switch'] {
   appearance: none; flex: none; position: relative; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: var(--borda-forte);
   cursor: pointer; transition: background 0.15s;
 }
-.chave input[role='switch']::after {
+.interruptor input[role='switch']::after {
   content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s;
 }
-.chave input[role='switch']:checked { background: var(--primaria); }
-.chave input[role='switch']:checked::after { transform: translateX(18px); }
+.interruptor input[role='switch']:checked { background: var(--primaria); }
+.interruptor input[role='switch']:checked::after { transform: translateX(18px); }
 
 /* Popup e dica do MapLibre */
 .popup { font-size: 0.875rem; min-width: 220px; }
@@ -99,8 +113,25 @@ select, input[type='search'], input[type='text'] {
   * { transition-duration: 0.01ms !important; }
 }
 
-/* Controle "Perto de mim" do mapa */
-.maplibregl-ctrl button.ctrl-perto { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; }
+/* Ferramentas do mapa (MapLibre, Cesium e as nossas): uma coluna só, com o mesmo visual da barra. */
+.maplibregl-ctrl-top-right { top: var(--topo); right: 2px; --foco: var(--menta); }
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group { margin: 0 10px 8px 0; background: var(--hud); border-radius: 14px; box-shadow: 0 6px 22px rgba(6, 20, 34, 0.28); overflow: hidden; }
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group button + button { border-top: 1px solid var(--hud-realce); }
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group button:not(:disabled):hover { background: var(--hud-realce); }
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) brightness(1.6); }
+.maplibregl-ctrl-top-right :focus-visible { outline: 3px solid var(--menta); outline-offset: -3px; }
+.maplibregl-ctrl-top-right .ctrl-perto svg { filter: brightness(0) invert(1); }
+/* Os créditos do 3D são longos: não passam por baixo da legenda. */
+@media (min-width: 901px) { .maplibregl-ctrl-bottom-right { max-width: calc(100% - 660px); } }
+/* Com a ficha aberta à direita, ferramentas e créditos ficam ao lado dela, não por baixo. */
+@media (min-width: 901px) {
+  .com-ficha .maplibregl-ctrl-top-right { right: 374px; }
+  .com-ficha app-controles-mapa { right: 384px; }
+  .com-ficha .maplibregl-ctrl-bottom-right { right: 372px; max-width: calc(100% - 790px); }
+}
+/* No celular o zoom é por pinça: sobra lugar para o resto da coluna. */
+@media (max-width: 900px) { .maplibregl-ctrl-top-right :is(.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out) { display: none !important; } }
 
 /* Painel lateral: seções com título e ritmo de espaçamento único. */
 .secao { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 0; border-top: 1px solid var(--borda); }
@@ -121,7 +152,7 @@ select, input[type='search'], input[type='text'] {
 .creditos-3d .cesium-widget-credits { position: static; display: block; color: #333; text-shadow: none; font-size: 0.6875rem; padding: 0; }
 .creditos-3d img { max-height: 16px; vertical-align: middle; }
 .creditos-3d a { color: inherit; }
-.controles-3d { position: absolute; top: 0; right: 0; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; }
+.controles-3d { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; }
 .controles-3d .maplibregl-ctrl-icon { transition: transform 0.15s; }
 .popup-3d {
   position: absolute; z-index: 8; transform: translate(-50%, calc(-100% - 14px)); max-width: min(320px, 86vw);
