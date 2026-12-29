@@ -1,4 +1,6 @@
-# WebGIS SUS-MG
+# Saúde MG
+
+**Nome público: "Saúde MG"** (antes WebGIS SUS-MG). Nome, slogan, ícone e textos de divulgação não citam o SUS; os fatos sobre os dados ("atende pelo SUS", CNES/DATASUS) continuam (ADR 0016). Nomes internos (`webgissus` no banco, `@webgissus/domain`, apps da Fly) não mudaram.
 
 Mapa web (PWA, desktop e celular) dos estabelecimentos de saúde **acessíveis gratuitamente pelo SUS** em Minas Gerais, com indicadores por município (IBGE), setores censitários, "perto de mim", rotas e compartilhamento. Projeto de Iniciação Científica (FAPEMIG). Referência visual e de features: `docs/BREsquerda/` (só leitura, não é código do projeto).
 

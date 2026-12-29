@@ -18,7 +18,7 @@ import { SeletoresComponent } from './seletores.component';
   imports: [CabecalhoPainelComponent, BuscaLugarComponent, BuscaGlobalComponent, SeletoresComponent, PesquisaTipoComponent, ControleSetoresComponent, RouterLink],
   template: `
     @if (!dados()) {
-      <div class="identidade">WebGIS SUS · Minas Gerais</div>
+      <div class="identidade">Saúde MG</div>
     <section class="secao busca" aria-labelledby="t-encontrar">
       <h2 class="secao-titulo" id="t-encontrar">Onde você quer buscar?</h2>
       <p>Escolha um lugar em Minas Gerais para ver as unidades do SUS na região.</p>

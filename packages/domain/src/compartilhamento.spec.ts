@@ -38,7 +38,7 @@ describe('mensagemCompartilhamento', () => {
     for (const ctx of CONTEXTOS) {
       const { texto } = mensagemCompartilhamento('x', ctx);
       expect(texto.length + 1 + 23).toBeLessThanOrEqual(LIMITE_X);
-      expect(texto).toContain('#SUS #MinasGerais');
+      expect(texto).toContain('#SaúdeMG #MinasGerais');
     }
   });
 
