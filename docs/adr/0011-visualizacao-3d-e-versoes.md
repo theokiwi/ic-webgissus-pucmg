@@ -1,6 +1,6 @@
 # 0011 · Visualização 3D (CesiumJS), versões gratuita e completa e camadas OSM
 
-**Status:** aceito · 2026-12-14
+**Status:** aceito · 2026-12-14 · alterado em 2026-12-29 (3D leve na versão gratuita; ver "Atualização" no fim)
 
 ## Contexto
 O autor quer uma visualização 3D no estilo do Google Earth, com Street View navegável, em que as funções da interface também funcionem, e que rode bem no celular. A biblioteca escolhida pelo autor é o **CesiumJS**. A referência visual é o Dengue-MG 3D (crossgeo.com.br/dengue-mg). Ele usa CesiumJS com Cesium World Terrain ou relevo Terrarium, imagens Esri/Bing, OSM Buildings, exagero vertical, máscara fora de MG e sobrevoo. Não tem Street View, e o 3D é uma página separada do mapa.
@@ -66,3 +66,36 @@ As regras de filtro e classe ficam em `pipelines/etl/osm.py`, com testes. Água 
 ## Consequências
 - O deploy ganha `/cesium` (~14 MB de estáticos em 343 arquivos, só baixados no 3D) e três PMTiles OSM.
 - Sem os tokens, o 3D funciona com relevo e imagens abertas, mas sem prédios. O Street View fica só no link externo.
+
+## Atualização (2026-12-29): 3D leve na versão gratuita
+
+**Pedido do autor:** descobrir por que o 3D é tão pesado e deixá-lo leve como a referência 3d.geoi.de.
+
+### Por que era pesado
+- **Muito trabalho por pixel:** MSAA 4× somado a FXAA, mais 4 camadas de imagem próprias misturadas em todo pixel do globo.
+- **Muito dado por tile:** normais e máscara d'água do relevo pedidas sempre, mesmo com a luz do sol desligada (o padrão).
+- **Desenho na CPU:** municípios, setores e vias eram decodificados e desenhados em canvas na thread principal, a mesma que move a câmera.
+- **Abertura a 22.000 km de altura:** o voo até Minas baixava relevo e imagem do planeta pelo caminho.
+- **Prédios do Google:** até 768 MB de cache.
+
+A referência é leve porque mostra **uma cidade só**, com a malha pronta de antemão (~28 MB). Isso não escala para os 586 mil km² de Minas. O que se aproveita dela são as técnicas: poucos objetos na tela, detalhe só de perto e resolução que cai quando o aparelho não acompanha.
+
+### O que mudou
+- **Versão gratuita: 3D no próprio MapLibre do mapa 2D** (`features/mapa/relevo3d.ts`). Ligar o 3D só acrescenta relevo (Terrain Tiles da AWS), satélite (Sentinel-2 da EOX, que some de perto e dá lugar às ruas) e prédios (OpenStreetMap, via OpenFreeMap). As camadas vetoriais são desenhadas pela placa de vídeo. Não usa token.
+- **Resolução adaptativa:** no fim de cada movimento, se a média passou de 30 ms por quadro, a resolução baixa; se sobrou folga, sobe (entre 0,75 e 1,5 pixel por pixel de CSS).
+- **Versão completa: continua em CesiumJS**, com os prédios do Google. Perdeu o MSAA, as normais (só com a luz do sol), a máscara d'água e o voo de abertura; o relevo ficou um pouco menos detalhado e o cache do Google caiu para 256 MB. Ainda é pesada: a tela de escolha avisa.
+- **Token recusado:** antes de baixar o Cesium, o site pergunta ao ion se o token vale naquele endereço. Se não valer, mostra o 3D leve com um aviso. Antes, em `webgissus-mg.fly.dev`, a tela ficava preta.
+- O relevo Terrarium do Cesium (`mapa3d/terreno.ts`) saiu: sem token, quem atende é o 3D leve.
+
+### Medição
+Mesmo computador (Intel Iris Xe, 1366×800), BH com raio de 2 km, 12 s do mesmo roteiro de arrasto e zoom:
+
+| | Quadros acima de 33 ms | 95% dos quadros em até | Memória JavaScript |
+|---|---|---|---|
+| Cesium, versão gratuita anterior | 7,7% | 50 ms | 140 MB |
+| 3D leve | 0,5% | 16,8 ms | 75 MB |
+
+É uma rodada de cada, em um só computador: serve para comparar, não como garantia para outros aparelhos.
+
+### O que se perde na gratuita
+A imagem de satélite tem 10 m por pixel (a do Bing era mais nítida de perto) e não há globo nem sombras projetadas. Para voltar atrás, basta o `MapaComponent` pedir o motor `cesium` também na versão gratuita.

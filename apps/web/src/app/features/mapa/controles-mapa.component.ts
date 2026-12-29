@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { COR_PROTEGIDA, USO_SOLO, VIAS } from '../../core/camadas-osm';
-import { EstadoService } from '../../core/estado.service';
 import { EXAGEROS, PreferenciasMapaService, type CamadasOsm } from '../../core/preferencias-mapa.service';
 import { VersaoService } from '../../core/versao.service';
 import { RuaService } from '../rua/rua.service';
@@ -48,7 +47,7 @@ import { RuaService } from '../rua/rua.service';
           <legend>Visão</legend>
           <div class="seg">
             <button type="button" [class.on]="prefs.modo() === '2d'" (click)="prefs.modo.set('2d')">Mapa 2D</button>
-            <button type="button" [class.on]="prefs.modo() === '3d'" (click)="prefs.modo.set('3d')">Globo 3D</button>
+            <button type="button" [class.on]="prefs.modo() === '3d'" (click)="prefs.modo.set('3d')">Mapa 3D</button>
           </div>
         </fieldset>
 
@@ -72,13 +71,13 @@ import { RuaService } from '../rua/rua.service';
 
         @if (prefs.modo() === '3d') {
           <fieldset>
-            <legend>Globo 3D</legend>
+            <legend>Mapa 3D</legend>
             <div class="seg">
               <button type="button" [class.on]="o().base === 'satelite'" (click)="prefs.definir3d('base', 'satelite')">Satélite</button>
               <button type="button" [class.on]="o().base === 'ruas'" (click)="prefs.definir3d('base', 'ruas')">Ruas</button>
             </div>
             <label class="linha">
-              <input type="checkbox" [checked]="o().predios" (change)="prefs.definir3d('predios', !o().predios)" [disabled]="!temIon()" />
+              <input type="checkbox" [checked]="o().predios" (change)="prefs.definir3d('predios', !o().predios)" />
               {{ versao.completa() ? 'Prédios fotorrealistas (Google)' : 'Prédios 3D (OpenStreetMap)' }}
             </label>
             <label class="linha">
@@ -91,16 +90,13 @@ import { RuaService } from '../rua/rua.service';
             </label>
             <label class="linha">
               <input type="checkbox" [checked]="o().luzSolar" (change)="prefs.definir3d('luzSolar', !o().luzSolar)" />
-              Luz do sol e sombras
+              Luz do sol pela hora
             </label>
             @if (o().luzSolar) {
               <label class="linha">
                 <span class="hora">{{ horaTexto() }}</span>
                 <input type="range" min="5" max="19" step="0.25" [value]="o().hora" (input)="mudarHora($event)" aria-label="Hora do dia" />
               </label>
-            }
-            @if (!temIon()) {
-              <p class="aviso">Sem token do Cesium ion: relevo e imagens abertos, sem prédios 3D.</p>
             }
           </fieldset>
         }
@@ -116,7 +112,7 @@ import { RuaService } from '../rua/rua.service';
     }
   `,
   styles: `
-    :host { position: absolute; z-index: 6; top: 132px; right: 10px; display: block; }
+    :host { position: absolute; z-index: 6; top: 164px; right: 10px; display: block; }
     .pilha { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
     .ctl {
       width: 36px; height: 36px; display: grid; place-items: center; padding: 0; cursor: pointer;
@@ -162,14 +158,12 @@ import { RuaService } from '../rua/rua.service';
       .linha select, .linha input[type=range] { max-width: 100%; }
       .legenda { grid-template-columns: 1fr; }
     }
-    .aviso { margin: 0.25rem 0 0; font-size: 0.75rem; opacity: 0.8; }
   `,
 })
 export class ControlesMapaComponent {
   protected readonly prefs = inject(PreferenciasMapaService);
   protected readonly versao = inject(VersaoService);
   protected readonly rua = inject(RuaService);
-  private readonly estado = inject(EstadoService);
 
   readonly girando = input(false);
   readonly girar = output<boolean>();
@@ -179,7 +173,6 @@ export class ControlesMapaComponent {
   protected readonly o = this.prefs.opcoes3d;
   protected readonly exageros = EXAGEROS;
   protected readonly usoSolo = USO_SOLO;
-  protected readonly temIon = computed(() => Boolean(this.estado.meta.dado()?.mapas?.cesiumIon));
   protected readonly camadasOsm: { chave: keyof CamadasOsm; rotulo: string; cor: string }[] = [
     { chave: 'rodovias', rotulo: 'Rodovias e avenidas principais', cor: VIAS.rodovia.cor },
     { chave: 'protegidas', rotulo: 'Áreas protegidas', cor: COR_PROTEGIDA },

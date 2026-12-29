@@ -3,7 +3,6 @@ import type { TrechoNoMapa } from '../../core/caminhada';
 import type { PontoFeature } from '../../core/geojson';
 import type { CamadasOsm, Opcoes3d } from '../../core/preferencias-mapa.service';
 import type { Tema } from '../../core/temas';
-import type { Versao } from '../../core/versao.service';
 
 export interface Folgas {
   top: number;
@@ -50,16 +49,15 @@ export interface ItemPerto {
   lat: number;
 }
 
-/** Contexto do 3D: versão do app e tokens (ADR 0011). */
-export interface Contexto3d {
-  versao: Versao;
-  ionToken: string | null;
-  opcoes: Opcoes3d;
+/** Avisos e estados que o mapa devolve ao componente. */
+export interface EventosMapa {
+  aviso(msg: string | null): void;
+  giro(ativo: boolean): void;
 }
 
 /**
- * O que o MapaComponent pede ao mapa. O MapLibre (2D) e o Cesium (3D) implementam a mesma interface,
- * então painéis, busca, pesquisa, "perto de mim", raio e rota funcionam nos dois (ADR 0011).
+ * O que o MapaComponent pede ao mapa. O MapLibre (2D e 3D leve) e o Cesium (3D completo) implementam a mesma
+ * interface, então painéis, busca, pesquisa, "perto de mim", raio e rota funcionam em todos (ADR 0011).
  */
 export interface ControladorMapa {
   aplicarTema(tema: Tema, quebras: readonly number[]): void;
@@ -88,8 +86,8 @@ export interface ControladorMapa {
   irPara(v: Vista, animar?: boolean): void;
   redimensionar(): void;
   destruir(): void;
-  /** Só no 3D. */
-  definirOpcoes3d?(c: Contexto3d): void;
-  /** Só no 3D: gira a câmera em volta do centro da tela até o usuário mexer. */
-  girar?(ligar: boolean): void;
+  /** Opções do 3D; `null` = mapa plano (só o MapLibre alterna entre os dois). */
+  definir3d(o: Opcoes3d | null): void;
+  /** Gira a câmera em volta do centro da tela até o usuário mexer. */
+  girar(ligar: boolean): void;
 }

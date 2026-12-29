@@ -22,12 +22,12 @@ import { VersaoService, type Versao } from '../../core/versao.service';
         <div class="opcoes">
           <button type="button" class="opcao" [class.atual]="atual() === 'gratuita'" [attr.aria-pressed]="atual() === 'gratuita'" (click)="escolher('gratuita')">
             <strong>Versão gratuita @if (atual() === 'gratuita') {<em>em uso</em>}</strong>
-            <span>Mapa 2D e 3D com relevo, imagem de satélite e prédios 3D do OpenStreetMap. Fotos de rua do Mapillary e atalho para o Street View do Google.</span>
+            <span>Mapa 2D e 3D <b>leve</b>, com relevo, imagem de satélite e prédios do OpenStreetMap. Abre rápido, inclusive no celular. Fotos de rua do Mapillary e atalho para o Street View do Google.</span>
           </button>
           <button type="button" class="opcao" [class.atual]="atual() === 'completa'" [attr.aria-pressed]="atual() === 'completa'" (click)="escolher('completa')">
             <strong>Versão completa @if (atual() === 'completa') {<em>em uso</em>}</strong>
             <span>
-              Tudo da gratuita, com os prédios fotorrealistas do Google em 3D no lugar dos prédios do OpenStreetMap.
+              O 3D vira um globo com os prédios fotorrealistas do Google. É <b>pesado</b>: pede computador com boa placa de vídeo e internet rápida.
               @if (temStreetViewGoogle()) {
                 Street View do Google navegável dentro do site.
               } @else {
