@@ -25,7 +25,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import httpx  # noqa: E402
-import psycopg  # noqa: E402
 
 from etl.sentimentos import banco  # noqa: E402
 from etl.sentimentos.coletores import bluesky, mastodon, reddit, youtube  # noqa: E402
@@ -84,7 +83,7 @@ def main() -> int:
         sys.exit(f"redes desconhecidas: {sorted(invalidas)}")
 
     falhou = False
-    with psycopg.connect(DATABASE_URL) as con, httpx.Client(timeout=30, headers={"User-Agent": USER_AGENT}) as cli:
+    with banco.conectar(DATABASE_URL) as con, httpx.Client(timeout=30, headers={"User-Agent": USER_AGENT}) as cli:
         banco.aplicar_schema(con)
         con.commit()
         gaz = banco.carregar_gazetteer(con, municipios_ambiguos())

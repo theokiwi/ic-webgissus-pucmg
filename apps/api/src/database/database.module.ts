@@ -34,6 +34,8 @@ export class Db implements OnApplicationShutdown {
           connectionString: config.get<string>('DATABASE_URL') ?? DATABASE_URL_PADRAO,
           // Em funções serverless (Vercel) cada instância precisa de poucas conexões.
           max: Number(config.get<string>('PG_POOL_MAX') ?? 10),
+          // Sem limite, um banco fora do ar deixa a requisição presa até o navegador desistir.
+          connectionTimeoutMillis: 10_000,
         });
         // Bancos gerenciados (Neon) encerram conexões ociosas; sem este listener o erro derruba o processo.
         pool.on('error', (erro) => console.error('[pg] conexão ociosa encerrada:', erro.message));
