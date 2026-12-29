@@ -1,7 +1,7 @@
 # Valhalla (rotas desenhadas, ADR 0005), privado (só Flycast). Ver ADR 0013.
 # Deploy: infra/fly/deploy.sh rotas   (contexto = data/processed/valhalla, gerado por pnpm rotas:preparar)
-# Para sem tráfego (min_machines_running = 0) e volta em poucos segundos na primeira rota. Para ficar sempre
-# ligado, mude para 1 e publique: ~US$ 11/mês, decisão do autor ainda pendente (ADR 0013).
+# Sempre ligado (min_machines_running = 1), ~US$ 11/mês: decisão do autor em 2026-12-29 (ADR 0013). Para voltar a
+# parar sem tráfego, mude para 0 e publique: a primeira rota passa a esperar alguns segundos.
 app = 'webgissus-mg-rotas'
 primary_region = 'iad'
 
@@ -10,7 +10,7 @@ primary_region = 'iad'
   force_https = false
   auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
 
   [[http_service.checks]]
     grace_period = '20s'

@@ -16,7 +16,7 @@ Restrição encontrada: a Fly **não tem região na América do Sul** (só iad, 
 |---|---|---|---|---|
 | Site (Angular SSR + proxy `/api` e `/tiles`) | `webgissus-mg` | pública, `https://webgissus-mg.fly.dev` | `apps/web/Dockerfile` | shared-1x, 512 MB, 1 sempre ligada |
 | API NestJS + PMTiles | `webgissus-mg-api` | só Flycast (`webgissus-mg-api.flycast`) | `infra/fly/api.Dockerfile` (tiles dentro) | shared-1x, 512 MB, 1 sempre ligada |
-| Valhalla | `webgissus-mg-rotas` | só Flycast | `infra/fly/rotas.Dockerfile` (tiles dentro) | shared-1x, 2 GB, **para sem tráfego** |
+| Valhalla | `webgissus-mg-rotas` | só Flycast | `infra/fly/rotas.Dockerfile` (tiles dentro) | shared-1x, 2 GB, sempre ligada desde 2026-12-29 |
 | PostGIS | cluster `webgissus-mg-pg` (Managed Postgres) | rede privada | — | plano Developer, Postgres 18 + PostGIS 3.6 |
 | Coleta de sentimentos | `webgissus-mg-coleta` | rede privada | `infra/fly/coleta.Dockerfile` | máquina agendada (`--schedule daily`), 2 GB, só enquanto roda |
 
@@ -45,7 +45,7 @@ Para deploy automático (CI), usar um token de deploy por app e com validade (`f
 ## Atualização (2026-12-29)
 
 - **Valhalla liga em segundos.** O entrypoint da imagem oficial copiava ~2 GB a cada partida (2 min 11 s), e as rotas davam 503 depois de um tempo sem uso. A imagem passou a chamar o `valhalla_service` direto. Medido em produção: primeira rota com a máquina parada em 3,9 s; as seguintes em ~0,3 a 1,3 s.
-- **Sempre ligado:** site e API já ficam. O Valhalla continua parando sem tráfego (`min_machines_running = 0`). Deixá-lo ligado custa ~US$ 11/mês e espera a decisão do autor.
+- **Sempre ligado (decisão do autor):** o Valhalla deixa de parar sem tráfego (`min_machines_running = 1`), como o site e a API, por ~US$ 11/mês a mais.
 - **Sentimentos:** os posts que o GitHub Actions gravou só no Neon foram unidos ao banco da Fly com `infra/fly/sentimentos-do-neon.sh` (simula por padrão; `--gravar` grava). O agendamento do workflow foi desligado e a coleta roda só na Fly. Faltam lá as credenciais do YouTube, do Bluesky e do Mastodon: sem elas, só as hashtags públicas do Mastodon são lidas.
 
 ## Consequências
