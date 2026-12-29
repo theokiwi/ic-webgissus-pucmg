@@ -125,7 +125,7 @@ describe('EstadoService', () => {
   });
 
   it('ruas a pé: consulta com os critérios da URL, colore os trechos e dá o tempo a pé por unidade', async () => {
-    await router.navigateByUrl('/perto?lat=-19.9191&lon=-43.9386&raio=1&ape=1&ritmo=lento&cadeira=1&cor=calcada');
+    await router.navigateByUrl('/perto?lat=-19.9191&lon=-43.9386&raio=1&ape=1&vel=4.2&cadeira=1&cor=calcada');
     TestBed.tick();
     await new Promise((r) => setTimeout(r));
     http.expectOne('/api/meta').flush({ rotas: true });
@@ -133,7 +133,7 @@ describe('EstadoService', () => {
     await new Promise((r) => setTimeout(r));
     http.match((r) => r.url !== '/api/caminhabilidade');
     const req = http.expectOne((r) => r.url === '/api/caminhabilidade');
-    expect(req.request.params.toString()).toBe('lat=-19.9191&lon=-43.9386&raio=1&ritmo=lento&calcada=0&luz=0&cadeira=1');
+    expect(req.request.params.toString()).toBe('lat=-19.9191&lon=-43.9386&raio=1&vel=4.2&calcada=0&luz=0&cadeira=1');
     req.flush({
       tempoMaxS: 720,
       trechos: {

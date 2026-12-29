@@ -7,6 +7,7 @@
   --borda-forte: #6e7781;
   --destaque: #eef4fb;
   --erro: #b3261e;
+  --foco: #0b57d0;
   color-scheme: light;
 }
 
@@ -22,7 +23,7 @@ body {
   background: #e8eaed;
 }
 
-:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 
 .muted { color: var(--texto-suave); }
 .erro { color: var(--erro); font-weight: 600; }
@@ -53,6 +54,35 @@ select, input[type='search'], input[type='text'] {
 .lista li > button:hover { background: var(--destaque); }
 .lista li > button b { margin-left: auto; }
 .lista li > button .muted { font-size: 0.8125rem; flex-basis: 100%; padding-left: 20px; }
+
+/* Escolha única entre 2 ou 3 opções curtas. */
+.segmentado { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--destaque); border: 1px solid var(--borda); }
+.segmentado button {
+  flex: 1 1 0; min-height: 40px; padding: 0 0.5rem; border: 0; border-radius: 9px; background: none; color: var(--texto-suave);
+  font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.segmentado button[aria-pressed='true'] { background: var(--superficie); color: var(--primaria); box-shadow: 0 1px 4px rgba(12, 32, 50, 0.2); }
+
+/* Escolha única entre várias opções: grade alinhada em vez de pílulas de larguras diferentes. */
+.grade-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.grade-opcoes button {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.25rem 0.625rem; border: 1px solid var(--borda); border-radius: 10px;
+  background: var(--superficie); color: var(--texto); font: inherit; font-size: 0.8125rem; line-height: 1.2; text-align: left; cursor: pointer;
+}
+.grade-opcoes button:hover { border-color: var(--primaria); }
+.grade-opcoes button[aria-pressed='true'] { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); background: var(--destaque); font-weight: 600; }
+
+/* Liga/desliga: a linha inteira é clicável. */
+.chave { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; font-size: 0.875rem; cursor: pointer; }
+.chave input[role='switch'] {
+  appearance: none; flex: none; position: relative; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: var(--borda-forte);
+  cursor: pointer; transition: background 0.15s;
+}
+.chave input[role='switch']::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s;
+}
+.chave input[role='switch']:checked { background: var(--primaria); }
+.chave input[role='switch']:checked::after { transform: translateX(18px); }
 
 /* Popup e dica do MapLibre */
 .popup { font-size: 0.875rem; min-width: 220px; }

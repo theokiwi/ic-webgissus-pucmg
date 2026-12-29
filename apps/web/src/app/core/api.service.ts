@@ -112,7 +112,7 @@ export class ApiService {
       .set('lat', lat)
       .set('lon', lon)
       .set('raio', raioKm)
-      .set('ritmo', c.ritmo)
+      .set('vel', c.velocidadeKmh)
       .set('calcada', sn(c.calcada))
       .set('luz', sn(c.iluminacao))
       .set('cadeira', sn(c.cadeiraDeRodas));

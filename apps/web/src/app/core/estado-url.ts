@@ -1,5 +1,5 @@
 import { ehTemaId, TEMA_PADRAO, type TemaId } from './temas';
-import { CATEGORIAS, ehRitmo, faixaValida, type CategoriaSlug, type FiltroRede, type ModoRota, type Ritmo } from '@webgissus/domain';
+import { CATEGORIAS, faixaValida, lerVelocidade, VELOCIDADE_KMH, type CategoriaSlug, type FiltroRede, type ModoRota } from '@webgissus/domain';
 import { ehCorRuas, type CorRuas } from './caminhada';
 
 
@@ -49,7 +49,8 @@ export interface EstadoRota {
   max: number | null;
   /** Visão `perto`: ruas alcançáveis a pé ligadas (ADR 0014). Os critérios abaixo só valem com ela. */
   ape: boolean;
-  ritmo: Ritmo;
+  /** Velocidade a pé (km/h). */
+  velocidade: number;
   /** Preferir calçadas. */
   calcada: boolean;
   /** Preferir ruas iluminadas. */
@@ -78,7 +79,7 @@ export const ESTADO_INICIAL: EstadoRota = {
   min: null,
   max: null,
   ape: false,
-  ritmo: 'normal',
+  velocidade: VELOCIDADE_KMH.padrao,
   calcada: false,
   luz: false,
   cadeira: false,
@@ -143,16 +144,16 @@ function ehRede(v: string | null): v is FiltroRede {
 }
 
 /** Camada a pé e seus critérios (só com `ape=1`; sem ela, voltam ao padrão). */
-function lerCaminhada(params: URLSearchParams): Pick<EstadoRota, 'ape' | 'ritmo' | 'calcada' | 'luz' | 'cadeira' | 'corRuas'> {
+function lerCaminhada(params: URLSearchParams): Pick<EstadoRota, 'ape' | 'velocidade' | 'calcada' | 'luz' | 'cadeira' | 'corRuas'> {
   if (params.get('ape') !== '1') {
-    const { ape, ritmo, calcada, luz, cadeira, corRuas } = ESTADO_INICIAL;
-    return { ape, ritmo, calcada, luz, cadeira, corRuas };
+    const { ape, velocidade, calcada, luz, cadeira, corRuas } = ESTADO_INICIAL;
+    return { ape, velocidade, calcada, luz, cadeira, corRuas };
   }
-  const ritmo = params.get('ritmo');
   const cor = params.get('cor');
   return {
     ape: true,
-    ritmo: ehRitmo(ritmo) ? ritmo : ESTADO_INICIAL.ritmo,
+    // Links antigos traziam `ritmo=lento|normal|rapido`.
+    velocidade: lerVelocidade(params.get('vel'), params.get('ritmo')) ?? ESTADO_INICIAL.velocidade,
     calcada: params.get('calcada') === '1',
     luz: params.get('luz') === '1',
     cadeira: params.get('cadeira') === '1',
@@ -226,7 +227,7 @@ export function montarUrl(e: EstadoRota): string {
     if (e.onde.trim()) params.set('onde', e.onde.trim());
     if (e.ape) {
       params.set('ape', '1');
-      if (e.ritmo !== ESTADO_INICIAL.ritmo) params.set('ritmo', e.ritmo);
+      if (e.velocidade !== ESTADO_INICIAL.velocidade) params.set('vel', String(e.velocidade));
       if (e.calcada) params.set('calcada', '1');
       if (e.luz) params.set('luz', '1');
       if (e.cadeira) params.set('cadeira', '1');

@@ -135,13 +135,13 @@ describe('parseCaminhabilidade', () => {
       lat: -19.92,
       lon: -43.94,
       raioKm: 1,
-      criterios: { ritmo: 'normal', calcada: false, iluminacao: false, cadeiraDeRodas: false },
+      criterios: { velocidadeKmh: 5.1, calcada: false, iluminacao: false, cadeiraDeRodas: false },
     });
   });
 
-  it('lê ritmo e as três opções 0/1', () => {
+  it('lê a velocidade (ou o ritmo dos links antigos) e as três opções 0/1', () => {
     expect(parseCaminhabilidade({ ...base, ritmo: 'lento', calcada: '1', luz: '1', cadeira: '1' }).criterios).toEqual({
-      ritmo: 'lento',
+      velocidadeKmh: 3,
       calcada: true,
       iluminacao: true,
       cadeiraDeRodas: true,
@@ -153,6 +153,8 @@ describe('parseCaminhabilidade', () => {
     { raio: '0' },
     { raio: '101' },
     { ritmo: 'corrida' },
+    { vel: '2.9' },
+    { vel: 'abc' },
     { calcada: 'sim' },
     { lat: '0' },
   ])('rejeita %j', (extra) => {

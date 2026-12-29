@@ -20,6 +20,7 @@ export function tempoMaximoCaminhadaMin(raioKm: number): number {
 
 // ------------------------------------------------------------------ critérios
 
+/** Ritmos definidos pelo autor (ADR 0014): são os extremos e a referência do controle de velocidade. */
 export type Ritmo = 'lento' | 'normal' | 'rapido';
 
 export const RITMOS: Readonly<Record<Ritmo, { rotulo: string; kmh: number }>> = {
@@ -30,13 +31,35 @@ export const RITMOS: Readonly<Record<Ritmo, { rotulo: string; kmh: number }>> = 
 
 export const LISTA_RITMOS: readonly Ritmo[] = ['lento', 'normal', 'rapido'];
 
-export function ehRitmo(v: unknown): v is Ritmo {
-  return (LISTA_RITMOS as readonly unknown[]).includes(v);
+/** Faixa do controle deslizante de velocidade (km/h): do ritmo lento ao rápido, de 0,1 em 0,1. */
+export const VELOCIDADE_KMH = {
+  min: RITMOS.lento.kmh,
+  max: RITMOS.rapido.kmh,
+  passo: 0.1,
+  padrao: RITMOS.normal.kmh,
+} as const;
+
+/** Velocidade arredondada para 0,1 km/h; null fora da faixa. */
+export function normalizarVelocidade(v: number): number | null {
+  if (!Number.isFinite(v)) return null;
+  const r = Math.round(v * 10) / 10;
+  return r >= VELOCIDADE_KMH.min && r <= VELOCIDADE_KMH.max ? r : null;
+}
+
+/**
+ * Velocidade de `vel` (km/h) ou, nos links anteriores ao controle deslizante, de `ritmo` (lento | normal | rapido).
+ * Nenhum dos dois: a padrão. Valor inválido: null.
+ */
+export function lerVelocidade(vel: string | null | undefined, ritmo: string | null | undefined): number | null {
+  if (vel) return normalizarVelocidade(Number(vel));
+  if (!ritmo) return VELOCIDADE_KMH.padrao;
+  return (LISTA_RITMOS as readonly string[]).includes(ritmo) ? RITMOS[ritmo as Ritmo].kmh : null;
 }
 
 /** Critérios da caminhada; cada um vira um parâmetro real do perfil a pé do Valhalla. */
 export interface CriteriosCaminhada {
-  ritmo: Ritmo;
+  /** Velocidade a pé (km/h), dentro de VELOCIDADE_KMH. */
+  velocidadeKmh: number;
   /** Preferir calçadas e vias de pedestre. */
   calcada: boolean;
   /** Preferir ruas iluminadas. */
@@ -46,7 +69,7 @@ export interface CriteriosCaminhada {
 }
 
 export const CRITERIOS_CAMINHADA_PADRAO: Readonly<CriteriosCaminhada> = {
-  ritmo: 'normal',
+  velocidadeKmh: VELOCIDADE_KMH.padrao,
   calcada: false,
   iluminacao: false,
   cadeiraDeRodas: false,

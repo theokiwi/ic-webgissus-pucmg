@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, linkedSignal, PLATFORM_ID, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import type { BBox, CategoriaSlug, FiltroRede, LugarDTO, MacrorregiaoDTO, ModoRota, MunicipioResumoDTO, ProximoDTO, Ritmo } from '@webgissus/domain';
+import type { BBox, CategoriaSlug, FiltroRede, LugarDTO, MacrorregiaoDTO, ModoRota, MunicipioResumoDTO, ProximoDTO } from '@webgissus/domain';
 import { corDoTrecho, type CorRuas, type TrechoNoMapa } from './caminhada';
 import { normalizar } from '../shared/formatadores';
 import { ApiService } from './api.service';
@@ -186,7 +186,7 @@ export class EstadoService {
       return {
         ...r.ponto,
         raio: r.raio,
-        criterios: { ritmo: r.ritmo, calcada: r.calcada, iluminacao: r.luz, cadeiraDeRodas: r.cadeira },
+        criterios: { velocidadeKmh: r.velocidade, calcada: r.calcada, iluminacao: r.luz, cadeiraDeRodas: r.cadeira },
         tentativa: this.tentativa(),
       };
     },
@@ -487,8 +487,8 @@ export class EstadoService {
     this.ir({ ape }, true);
   }
 
-  definirRitmo(ritmo: Ritmo): void {
-    this.ir({ ritmo }, true);
+  definirVelocidade(velocidade: number): void {
+    this.ir({ velocidade }, true);
   }
 
   alternarCriterio(c: 'calcada' | 'luz' | 'cadeira'): void {

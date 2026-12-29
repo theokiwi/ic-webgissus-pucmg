@@ -10,16 +10,16 @@ import {
   type Coord,
 } from './trechos.js';
 
-const crit = { ritmo: 'normal', calcada: false, iluminacao: false, cadeiraDeRodas: false } as const;
+const crit = { velocidadeKmh: 5.1, calcada: false, iluminacao: false, cadeiraDeRodas: false } as const;
 
 describe('opcoesPedestre', () => {
-  it('só a velocidade do ritmo por padrão', () => {
+  it('só a velocidade por padrão', () => {
     expect(opcoesPedestre(crit)).toEqual({ walking_speed: 5.1 });
-    expect(opcoesPedestre({ ...crit, ritmo: 'lento' })).toEqual({ walking_speed: 3 });
+    expect(opcoesPedestre({ ...crit, velocidadeKmh: 3 })).toEqual({ walking_speed: 3 });
   });
 
   it('calçada, iluminação e cadeira de rodas viram parâmetros do Valhalla', () => {
-    expect(opcoesPedestre({ ritmo: 'rapido', calcada: true, iluminacao: true, cadeiraDeRodas: true })).toEqual({
+    expect(opcoesPedestre({ velocidadeKmh: 6, calcada: true, iluminacao: true, cadeiraDeRodas: true })).toEqual({
       walking_speed: 6,
       sidewalk_factor: 0.5,
       walkway_factor: 0.5,
