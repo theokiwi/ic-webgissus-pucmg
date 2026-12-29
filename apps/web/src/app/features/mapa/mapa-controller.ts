@@ -192,7 +192,14 @@ export class MapaController implements ControladorMapa {
         type: 'fill',
         source: 'municipios',
         'source-layer': 'municipios',
-        paint: { 'fill-color': COR_SEM_DADO, 'fill-opacity': 0.78 },
+        // Sem transição: no 3D o MapLibre guarda uma foto do chão e a tirava no meio do esmaecimento,
+        // deixando parte do estado sem cor ao voltar de um município.
+        paint: {
+          'fill-color': COR_SEM_DADO,
+          'fill-opacity': 0.78,
+          'fill-color-transition': { duration: 0 },
+          'fill-opacity-transition': { duration: 0 },
+        },
       },
       primeiroTexto,
     );
