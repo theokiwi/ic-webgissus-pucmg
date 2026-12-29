@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, PLATFORM_ID, signal } from 
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { carregar } from '../../core/carregar';
+import { AVISO_INDEPENDENCIA } from '../../shared/aviso-independencia';
 import { PaginaComponent } from '../../shared/pagina.component';
 import { competenciaIso, numero } from '../../shared/formatadores';
 
@@ -55,6 +56,7 @@ const ATALHOS = [
             mental (CAPS), farmácias, vacinação, hemocentros e academias da saúde. Funciona no computador e no celular e
             pode ser instalado como aplicativo (PWA) a partir do navegador.
           </p>
+          <p><b>{{ aviso }}</b></p>
           <ul class="cards">
             <li><h3>Mapa por município</h3><p>Indicadores de população, densidade e estabelecimentos por 10 mil habitantes, em todo o estado.</p></li>
             <li><h3>Ficha do estabelecimento</h3><p>Endereço, telefone, horários e serviços, com a situação “aberto agora” quando o horário é conhecido.</p></li>
@@ -151,6 +153,7 @@ const ATALHOS = [
   `,
 })
 export class SobreComponent {
+  protected readonly aviso = AVISO_INDEPENDENCIA;
   private readonly api = inject(ApiService);
   private readonly navegador = isPlatformBrowser(inject(PLATFORM_ID));
 
