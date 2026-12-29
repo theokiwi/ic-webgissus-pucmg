@@ -42,6 +42,12 @@ fly logs -a webgissus-mg-api          # logs; idem para -rotas, -coleta e webgis
 
 Para deploy automático (CI), usar um token de deploy por app e com validade (`fly tokens create deploy -a <app> -x 720h`), guardado como segredo `FLY_API_TOKEN` no GitHub, e não um token da organização inteira.
 
+## Atualização (2026-12-29)
+
+- **Valhalla liga em segundos.** O entrypoint da imagem oficial copiava ~2 GB a cada partida (2 min 11 s), e as rotas davam 503 depois de um tempo sem uso. A imagem passou a chamar o `valhalla_service` direto. Medido em produção: primeira rota com a máquina parada em 3,9 s; as seguintes em ~0,3 a 1,3 s.
+- **Sempre ligado:** site e API já ficam. O Valhalla continua parando sem tráfego (`min_machines_running = 0`). Deixá-lo ligado custa ~US$ 11/mês e espera a decisão do autor.
+- **Sentimentos:** os posts que o GitHub Actions gravou só no Neon foram unidos ao banco da Fly com `infra/fly/sentimentos-do-neon.sh` (simula por padrão; `--gravar` grava). O agendamento do workflow foi desligado e a coleta roda só na Fly. Faltam lá as credenciais do YouTube, do Bluesky e do Mastodon: sem elas, só as hashtags públicas do Mastodon são lidas.
+
 ## Consequências
 
 - **Custo mensal** estimado em US$ 12–22: Postgres US$ 4, site e API sempre ligados (~US$ 3,30 cada), Valhalla só enquanto atende (até ~US$ 11 se ficar ligado direto), coleta e tráfego de centavos a poucos dólares. Antes: zero.

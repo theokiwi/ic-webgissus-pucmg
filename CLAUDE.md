@@ -17,6 +17,7 @@ pipelines/         ETL Python, sempre executado em Docker (pipelines/run.sh)
 infra/             docker-compose (PostGIS, Valhalla); fly/ = deploy na Fly.io
 data/              raw/ interim/ processed/ — NUNCA versionados
 docs/adr/          decisões;  docs/spike/  relatórios exploratórios
+docs/calculos/     PDF de todos os cálculos e limitações (fonte: calculos.html; gerar com gerar.sh)
 ```
 
 ## Comandos

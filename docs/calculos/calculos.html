@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>WebGIS SUS-MG: cálculos, limitações e como saná-las</title>
+<style>
+@page { size: A4; margin: 19mm 18mm 18mm; @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Noto Sans", "Liberation Sans", "DejaVu Sans", sans-serif; color: #5b6876; } @bottom-left { content: "WebGIS SUS-MG · cálculos e limitações"; font: 8pt "Noto Sans", "Liberation Sans", "DejaVu Sans", sans-serif; color: #5b6876; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10pt/1.5 "Noto Sans", "Liberation Sans", "DejaVu Sans", sans-serif; color: #18293a; }
+h1 { font-size: 23pt; line-height: 1.15; margin: 0 0 3mm; letter-spacing: -.01em; }
+h2 { font-size: 15pt; line-height: 1.25; margin: 10mm 0 3mm; padding-top: 3mm; border-top: 1.4pt solid #0d2034; break-after: avoid; }
+h3 { font-size: 10.8pt; margin: 5.5mm 0 1.2mm; break-after: avoid; }
+p { margin: 0 0 2.4mm; orphans: 3; widows: 3; }
+ul, ol { margin: 0 0 2.6mm; padding-left: 5.5mm; } li { margin-bottom: .8mm; }
+.sub { color: #46586a; font-size: 11pt; margin-bottom: 5mm; }
+.f { background: #eef4fb; padding: 2.6mm 4mm; margin: 2mm 0 3mm; font-size: 10.4pt; break-inside: avoid; }
+.f small { display: block; color: #46586a; font-size: 8.6pt; margin-top: 1mm; }
+.ex { border: .6pt solid #b9c7d6; padding: 2.6mm 4mm; margin: 2mm 0 3.5mm; font-size: 9.4pt; break-inside: avoid; }
+.ex b:first-child { color: #0b5d4b; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 8.9pt; line-height: 1.4; }
+th { text-align: left; border-bottom: 1pt solid #0d2034; padding: 1.4mm 2mm; vertical-align: bottom; }
+td { border-bottom: .5pt solid #cfd9e4; padding: 1.5mm 2mm; vertical-align: top; }
+tr { break-inside: avoid; } thead { display: table-header-group; }
+.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lim th:first-child { width: 46%; }
+code { font: 8.6pt "DejaVu Sans Mono", monospace; }
+.toc { columns: 2; column-gap: 8mm; font-size: 9.4pt; margin: 2mm 0 0; } .toc a { color: inherit; text-decoration: none; }
+i.v { font-family: "Liberation Serif", "DejaVu Serif", serif; font-size: 11pt; }
+</style>
+</head>
+<body>
+
+<h1>Como o WebGIS SUS-MG calcula o que mostra</h1>
+<p class="sub">Cálculos, limitações e como saná-las. Projeto de Iniciação Científica (FAPEMIG). Dados do CNES de setembro de 2026 e do Censo 2022. Documento de 29 de dezembro de 2026.</p>
+
+<p>O WebGIS SUS-MG é um mapa das unidades de saúde que atendem pelo SUS em Minas Gerais. Este documento explica cada número que o site apresenta: de onde vem, qual conta é feita, onde ela falha e o que resolveria a falha. Os exemplos usam dados reais do sistema, salvo quando avisado, e podem ser refeitos à mão.</p>
+
+<h3>O essencial</h3>
+<ul>
+<li><b>Os indicadores por município são contas simples</b> (divisões) sobre fontes oficiais. O maior risco não está na conta, e sim na interpretação: contar unidades não mede capacidade de atendimento.</li>
+<li><b>“Perto de mim” ordena por linha reta.</b> O tempo real a pé, pela rede de ruas, só aparece na análise de caminhada.</li>
+<li><b>A caminhabilidade usa ruas reais, relevo e dados do Censo</b>, mas não mede segurança nem dá uma nota única ao lugar. Os atributos das ruas no OpenStreetMap são muito incompletos.</li>
+<li><b>O mapa de sentimentos é experimental.</b> Usa dicionário de palavras, não entende ironia e hoje tem poucos posts. Não mede a satisfação da população.</li>
+</ul>
+
+<h3>Conteúdo</h3>
+<ol class="toc">
+<li><a href="#fontes">Fontes de dados</a></li>
+<li><a href="#universo">Quais unidades entram no mapa</a></li>
+<li><a href="#municipio">Indicadores por município</a></li>
+<li><a href="#cores">Cores do mapa e pesquisa por faixa</a></li>
+<li><a href="#horario">“Aberto agora” e idade do cadastro</a></li>
+<li><a href="#perto">Perto de mim</a></li>
+<li><a href="#rotas">Rotas</a></li>
+<li><a href="#ape">Caminhabilidade</a></li>
+<li><a href="#sentimentos">Sentimentos nas redes</a></li>
+<li><a href="#tresd">Visualização 3D</a></li>
+<li><a href="#prioridade">O que sanar primeiro</a></li>
+<li><a href="#conferir">Como conferir</a></li>
+</ol>
+
+<h2 id="fontes">1. Fontes de dados</h2>
+<table>
+<thead><tr><th>Fonte</th><th>O que fornece</th><th>Data</th></tr></thead>
+<tbody>
+<tr><td>CNES (DATASUS)</td><td>Unidades, tipo, convênio, horários, serviços, coordenadas</td><td>Setembro de 2026</td></tr>
+<tr><td>Base territorial do DATASUS</td><td>Municípios, 89 regiões e 16 macrorregiões de saúde</td><td>Junho de 2026</td></tr>
+<tr><td>IBGE, Censo 2022</td><td>População, área e limites; entorno dos domicílios (calçada, iluminação, árvores etc.)</td><td>2022</td></tr>
+<tr><td>OpenStreetMap (OSM)</td><td>Ruas, caminhos de pedestre, travessias, busca de endereços</td><td>Novembro de 2026</td></tr>
+<tr><td>SRTM</td><td>Altitude do terreno, em malha de cerca de 30 m</td><td>2000</td></tr>
+<tr><td>Bluesky, Mastodon, YouTube, Reddit</td><td>Posts públicos sobre serviços de saúde</td><td>Últimos 7 dias</td></tr>
+</tbody></table>
+<p><b>Limitação geral: as datas são diferentes.</b> Uma unidade de 2026 é comparada com a população de 2022. Para sanar: usar as estimativas anuais de população do IBGE nos indicadores municipais e atualizar CNES e OSM todo mês, de forma automática.</p>
+
+<h2 id="universo">2. Quais unidades entram no mapa</h2>
+<p>Uma unidade só aparece se cumprir três condições ao mesmo tempo:</p>
+<div class="f">ativa <b>e</b> com atendimento pelo SUS <b>e</b> de um tipo que o cidadão visita
+<small>Ativa: sem motivo de desativação no CNES. SUS: convênio de código 01 em algum atendimento.</small></div>
+<table>
+<thead><tr><th>Etapa</th><th class="n">Unidades em MG</th></tr></thead>
+<tbody>
+<tr><td>Registros no CNES</td><td class="n">78.992</td></tr>
+<tr><td>Ativas</td><td class="n">64.706</td></tr>
+<tr><td>Ativas e com atendimento SUS</td><td class="n">16.759</td></tr>
+<tr><td><b>Ativas, SUS e visitáveis (as que estão no mapa)</b></td><td class="n"><b>14.095</b></td></tr>
+</tbody></table>
+<p>Ficam de fora tipos que não recebem o público, como centrais de gestão, vigilância, ambulâncias e unidades móveis. O tipo de unidade no CNES define a categoria:</p>
+<table>
+<thead><tr><th>Categoria</th><th class="n">Unidades</th><th>Categoria</th><th class="n">Unidades</th></tr></thead>
+<tbody>
+<tr><td>Atenção básica</td><td class="n">6.235</td><td>Promoção da saúde</td><td class="n">528</td></tr>
+<tr><td>Especialidades</td><td class="n">3.183</td><td>Saúde mental</td><td class="n">481</td></tr>
+<tr><td>Laboratório</td><td class="n">1.695</td><td>Urgência</td><td class="n">166</td></tr>
+<tr><td>Farmácia</td><td class="n">1.108</td><td>Vacinação</td><td class="n">43</td></tr>
+<tr><td>Hospital</td><td class="n">627</td><td>Hemocentro</td><td class="n">29</td></tr>
+</tbody></table>
+<p>O município de cada unidade vem dos seis primeiros dígitos do código da unidade, e não do município gestor, que pode ser outro. O código de seis dígitos do DATASUS é convertido para o de sete do IBGE por uma tabela oficial.</p>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>“Atende SUS” vale para a unidade inteira. Uma clínica privada com um único serviço conveniado aparece como as demais.</td><td>Mostrar na ficha, com destaque, quais atendimentos são pelo SUS, e filtrar por serviço.</td></tr>
+<tr><td>A categoria vem de um só código. A sala de vacina dentro de uma UBS conta como atenção básica, por isso só há 43 unidades em Vacinação.</td><td>Usar também a tabela de serviços do CNES (112 mil registros já carregados) para permitir mais de uma categoria por unidade.</td></tr>
+<tr><td>O CNES é declarado pelos gestores. Pode haver unidade fechada ainda ativa no cadastro.</td><td>Cruzar com a produção registrada no SIA e no SIH: unidade sem produção por vários meses recebe um aviso. Criar um canal para o cidadão relatar erros.</td></tr>
+</tbody></table>
+
+<h2 id="municipio">3. Indicadores por município</h2>
+<h3>Densidade demográfica</h3>
+<div class="f">densidade = população ÷ área em km²</div>
+<h3>Unidades por 10 mil habitantes</h3>
+<div class="f">unidades por 10 mil = (número de unidades ÷ população) × 10.000
+<small>A mesma conta vale para regiões e macrorregiões, somando unidades e população dos municípios.</small></div>
+<table>
+<thead><tr><th>Município</th><th class="n">População</th><th class="n">Área (km²)</th><th class="n">Densidade</th><th class="n">Unidades</th><th class="n">Por 10 mil</th></tr></thead>
+<tbody>
+<tr><td>Belo Horizonte</td><td class="n">2.315.560</td><td class="n">331,4</td><td class="n">6.988,2</td><td class="n">539</td><td class="n">2,33</td></tr>
+<tr><td>Uberlândia</td><td class="n">713.224</td><td class="n">4.115,2</td><td class="n">173,3</td><td class="n">189</td><td class="n">2,65</td></tr>
+<tr><td>Ouro Preto</td><td class="n">74.821</td><td class="n">1.245,9</td><td class="n">60,1</td><td class="n">66</td><td class="n">8,82</td></tr>
+<tr><td>Serra da Saudade</td><td class="n">833</td><td class="n">335,7</td><td class="n">2,5</td><td class="n">3</td><td class="n">36,01</td></tr>
+</tbody></table>
+<div class="ex"><b>Como ler.</b> Serra da Saudade tem 3 unidades e 833 habitantes: 3 ÷ 833 × 10.000 = 36,01. O valor é 15 vezes o de Belo Horizonte, mas isso não quer dizer atendimento 15 vezes melhor. Em município pequeno, uma única unidade a mais muda muito a taxa. Metade dos municípios mineiros tem até 8.048 habitantes.</div>
+<p>A tela também mostra a participação de cada categoria (unidades da categoria ÷ total) e a posição do município no ranking estadual.</p>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>Um hospital regional e um posto com um consultório contam igual: 1 unidade.</td><td>Ponderar pela capacidade, com dados que o próprio CNES tem: leitos, equipes de Saúde da Família, carga horária dos profissionais.</td></tr>
+<tr><td>A taxa é instável em municípios pequenos.</td><td>Aplicar suavização estatística (bayesiana empírica) ou comparar só municípios de porte parecido.</td></tr>
+<tr><td>Supõe que cada pessoa usa só o seu município. Quem mora perto da divisa ou precisa de hospital regional atravessa o limite.</td><td>Calcular a oferta por distância, com o método de área de captação flutuante em duas etapas (2SFCA), e usar os fluxos de internação do SIH.</td></tr>
+<tr><td>A densidade média esconde áreas vazias: a área rural entra na divisão.</td><td>Usar os setores censitários, já presentes no mapa ao aproximar, para calcular a densidade da área habitada.</td></tr>
+</tbody></table>
+
+<h2 id="cores">4. Cores do mapa e pesquisa por faixa</h2>
+<h3>Municípios: cinco grupos do mesmo tamanho</h3>
+<p>Os municípios são ordenados pelo indicador e divididos em cinco grupos com quantidade parecida (quintis). Para achar cada corte:</p>
+<div class="f">posição = (<i class="v">k</i> ÷ 5) × (<i class="v">n</i> − 1), para os cortes <i class="v">k</i> = 1, 2, 3 e 4
+<small><i class="v">n</i> = número de municípios com valor. Se a posição cai entre dois municípios, o corte é interpolado em proporção. Cortes repetidos se juntam. Arredondamento: 2 casas abaixo de 10, 1 casa de 10 a 100, nenhuma acima.</small></div>
+<div class="ex"><b>Exemplo.</b> Para unidades por 10 mil habitantes, os cortes são 7,35; 9,08; 11,1 e 14,0. Belo Horizonte (2,33) fica no grupo mais baixo e Serra da Saudade (36,01), no mais alto.</div>
+<h3>Setores censitários: faixas fixas</h3>
+<p>Ao aproximar, a densidade por setor usa cortes fixos em 25, 250, 1.000, 4.000 e 10.000 habitantes por km². Assim a mesma cor quer dizer a mesma densidade em todo o estado.</p>
+<h3>Pesquisa por tipo e faixa</h3>
+<p>A busca “postos de saúde onde a densidade é menor que X” seleciona os municípios na faixa e mostra as unidades daquele tipo. O valor mínimo entra na faixa e o máximo não, igual à legenda. Município sem dado só aparece quando não há limite.</p>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>A cor mostra posição relativa. “Mais alto” não é o mesmo que “suficiente”, e valores quase iguais podem cair em cores diferentes.</td><td>Oferecer cortes por referência oficial (por exemplo, população por equipe recomendada na política de atenção básica) e mostrar sempre o valor exato.</td></tr>
+<tr><td>A pesquisa usa o indicador do município inteiro. Um posto rural em município denso conta como área densa.</td><td>Cruzar cada unidade com o setor censitário onde ela está. Falta levar a população dos setores ao banco.</td></tr>
+</tbody></table>
+
+<h2 id="horario">5. “Aberto agora” e idade do cadastro</h2>
+<ol>
+<li>Se o CNES marca “sempre aberto”, a unidade é 24 horas (1.243 unidades).</li>
+<li>Senão, o site compara o horário de Brasília com as faixas do dia. Faixas que se tocam são unidas, e as que passam da meia-noite são tratadas.</li>
+<li>Se não há horário utilizável, mostra “sem informação” (9 unidades). O site não supõe que está fechada.</li>
+</ol>
+<p>Horários escritos de forma ambígua no CNES, como “07:00 às 20:0”, são descartados: 75 linhas, de cerca de 68 mil.</p>
+<p>O aviso de cadastro antigo compara o mês da última atualização da unidade com o mês dos dados do CNES. Ele aparece quando a diferença passa de 24 meses.</p>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>Feriados, recessos e greves não são considerados.</td><td>Incluir o calendário de feriados nacionais e estaduais, que é simples, e os municipais, que exigem coleta. Até lá, avisar nos feriados.</td></tr>
+<tr><td>O horário é o declarado. Vacina, coleta de exame e farmácia podem ter horário próprio.</td><td>Permitir que a secretaria municipal confirme horários por serviço e mostrar o telefone ao lado do aviso.</td></tr>
+</tbody></table>
+
+<h2 id="perto">6. Perto de mim</h2>
+<p>O site busca as unidades dentro de um círculo de 0,5, 1, 2, 5, 30 ou 100 km e ordena da mais próxima para a mais distante. A distância é em linha reta, calculada sobre o elipsoide da Terra (WGS 84) pelo PostGIS. Isso evita a distorção de medir em graus.</p>
+<p><b>Filtro de localização.</b> O sistema testa se a coordenada da unidade cai dentro do seu próprio município. Em 381 das 14.095 unidades (2,7%) ela não cai. Essas unidades continuam na lista do município, mas ficam fora do “perto de mim”, para não mandar ninguém ao lugar errado.</p>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>Linha reta ignora rios, ferrovias e morros. A unidade mais próxima no mapa pode não ser a mais rápida de alcançar.</td><td>Ordenar pelo tempo na rede de ruas. O serviço de rotas já faz essa conta para os raios de caminhada; falta estender a carro e decidir a regra de ordenação.</td></tr>
+<tr><td>381 unidades ficam de fora por erro de coordenada.</td><td>Localizar pelo endereço (CNEFE, do IBGE, ou OSM), com revisão manual, e devolver a correção aos municípios.</td></tr>
+<tr><td>Uma coordenada errada, mas ainda dentro do município, passa no teste.</td><td>Comparar a coordenada com o endereço e o CEP. Diferença grande vai para revisão.</td></tr>
+<tr><td>A posição do celular pode errar de poucos metros a centenas.</td><td>Mostrar a margem de erro que o aparelho informa e deixar a pessoa ajustar o ponto.</td></tr>
+</tbody></table>
+
+<h2 id="rotas">7. Rotas</h2>
+<p>As rotas de carro, bicicleta e a pé são calculadas pelo Valhalla, um programa livre de rotas, sobre as ruas do OSM. Ele procura o caminho de menor custo, que combina o tempo de cada trecho com penalidades, como conversões e tipo de via. O site mostra a distância e o tempo somados do caminho escolhido.</p>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>Não há trânsito em tempo real. O tempo de carro usa a velocidade estimada de cada via e tende a ser otimista no horário de pico.</td><td>Usar velocidades médias por hora do dia (o Valhalla aceita esse dado) ou um serviço pago de trânsito.</td></tr>
+<tr><td>Não há ônibus nem metrô, decisivos para quem usa o SUS.</td><td>Integrar os arquivos GTFS das cidades que os publicam, começando por Belo Horizonte.</td></tr>
+<tr><td>Ruas que faltam no OSM, sobretudo na área rural, geram desvios.</td><td>Completar o mapa em mutirões e atualizar o recorte todo mês.</td></tr>
+</tbody></table>
+
+<h2 id="ape">8. Caminhabilidade</h2>
+<p>A partir de um ponto, o site mostra as ruas que a pessoa alcança a pé e descreve as condições delas.</p>
+<h3>8.1 Tempo máximo</h3>
+<div class="f">tempo máximo = menor valor entre 20 min e (raio ÷ 5,1 km/h × 60), arredondado para cima
+<small>Raio de 0,5 km: 6 min. Raio de 1 km: 12 min. Raio de 2 km ou mais: 20 min.</small></div>
+<p>O tempo depende do raio, não da velocidade. Quem anda mais devagar tem os mesmos minutos e alcança menos ruas.</p>
+<h3>8.2 Ruas alcançadas</h3>
+<p>O Valhalla parte do ponto e percorre a rede somando o tempo de cada trecho. O trecho que ultrapassa o limite é cortado na proporção do tempo que sobra. A cor vai do início ao fim do tempo disponível.</p>
+<ul>
+<li><b>Velocidade:</b> controle de 3 a 6 km/h, com padrão de 5,1 km/h. É a velocidade no plano. Ladeira muda o tempo: em duas ruas testadas no centro de BH, com 21% e 25% de inclinação, o cálculo deu 2,3 e 2,8 km/h num sentido e 3,8 e 5,8 km/h no outro.</li>
+<li><b>Preferir calçadas</b> e <b>preferir ruas iluminadas:</b> mudam o peso dessas ruas na escolha do caminho.</li>
+<li><b>Cadeira de rodas:</b> evita escadas e limita a inclinação a 8,33%, máximo para rampas na NBR 9050.</li>
+</ul>
+<h3>8.3 Medidas da rede</h3>
+<div class="f">aproveitamento (<i>pedshed</i>) = área alcançada pela rede ÷ [π × (velocidade × tempo)²]
+<small>Valor 1 seria poder andar em linha reta para qualquer lado. Quanto menor, mais a malha de ruas obriga a dar voltas.</small></div>
+<div class="f">densidade de cruzamentos = pontos onde se encontram 3 ou mais trechos ÷ área alcançada em km²</div>
+<table>
+<thead><tr><th>Centro de BH, raio de 1 km, 12 min</th><th class="n">3 km/h</th><th class="n">4,2 km/h</th><th class="n">5,1 km/h</th><th class="n">6 km/h</th></tr></thead>
+<tbody>
+<tr><td>Extensão alcançada (km)</td><td class="n">20,8</td><td class="n">41,1</td><td class="n">58,1</td><td class="n">74,2</td></tr>
+<tr><td>Área alcançada (km²)</td><td class="n">0,805</td><td class="n">1,533</td><td class="n">2,089</td><td class="n">2,724</td></tr>
+<tr><td>Aproveitamento</td><td class="n">0,712</td><td class="n">0,692</td><td class="n">0,639</td><td class="n">0,602</td></tr>
+<tr><td>Cruzamentos por km²</td><td class="n">334,2</td><td class="n">341,1</td><td class="n">329,9</td><td class="n">317,5</td></tr>
+<tr><td>Unidades de saúde no alcance</td><td class="n">13</td><td class="n">16</td><td class="n">18</td><td class="n">19</td></tr>
+</tbody></table>
+<div class="ex"><b>Conferindo a coluna de 5,1 km/h.</b> Em 12 min (0,2 h) anda-se 5,1 × 0,2 = 1,02 km. O círculo tem π × 1,02² = 3,27 km². O aproveitamento é 2,089 ÷ 3,27 = 0,639. Ponto usado: latitude −19,9191, longitude −43,9386.</div>
+<h3>8.4 Declividade</h3>
+<div class="f">declividade (%) = |altitude final − altitude inicial| ÷ comprimento do trecho × 100
+<small>Média ponderada pelo comprimento. Trechos com menos de 20 m ficam sem valor, porque a malha de altitude é de cerca de 30 m.</small></div>
+<p>Classes: até 5%, plana; de 5% a 8,33%, dentro do limite de rampa da NBR 9050; de 8,33% a 15%, íngreme; acima de 15%, muito íngreme. No exemplo acima, com 5,1 km/h, a média é de 6,1%, e 14% da extensão fica sem valor.</p>
+<h3>8.5 Condições da rua pelo OpenStreetMap</h3>
+<p>Cada trecho recebe os atributos da via mais próxima do seu ponto médio, a até 2 m: calçada, piso, iluminação e conservação. Travessias, guias rebaixadas e piso tátil são contados a até 5 m das ruas alcançadas. O resultado é a soma de metros em cada situação, com a parte “sem informação” sempre visível.</p>
+<h3>8.6 Entorno pelo Censo 2022</h3>
+<p>O IBGE registrou, para cada face de quadra, se há calçada, obstáculo, rampa, iluminação, pavimentação, ponto de ônibus, bueiro, via para bicicleta e árvores. O site junta os setores por onde as ruas alcançadas passam:</p>
+<div class="f">% do item = Σ (<i class="v">p</i> × faces com “sim”) ÷ Σ [<i class="v">p</i> × (faces com “sim” + faces com “não”)]
+<small><i class="v">p</i> = fração do comprimento das ruas alcançadas que está no setor. Faces sem resposta ficam fora da conta e aparecem à parte.</small></div>
+<div class="ex"><b>Exemplo inventado, para mostrar a conta.</b> 75% das ruas estão no setor A (40 faces com calçada, 10 sem) e 25% no setor B (10 com, 30 sem). Numerador: 0,75 × 40 + 0,25 × 10 = 32,5. Denominador: 0,75 × 50 + 0,25 × 40 = 47,5. Resultado: 68,4%.</div>
+<p>No centro de BH, com 5,1 km/h, o resultado real é: calçada em 99% das faces, rampa em 88%, obstáculo na calçada em 23%.</p>
+<h3>8.7 Limitações da caminhabilidade</h3>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>O OSM tem poucos atributos: 94% das vias mapeadas em MG não informam nem se há calçada. No centro de BH, 85% da extensão está sem essa informação.</td><td>Levantamento de campo ou mutirões de mapeamento no entorno das unidades; reconhecimento de calçadas em imagens de rua (Mapillary); dados abertos das prefeituras.</td></tr>
+<tr><td>O Censo cobre 39.110 dos 51.387 setores (76%). Os que faltam são, em geral, rurais. O dado é do setor, não da rua exata.</td><td>Manter o aviso de cobertura e completar as áreas sem dado com coleta em campo.</td></tr>
+<tr><td>A altitude de 30 m não enxerga degraus, viadutos e rampas curtas. Um viaduto pode parecer ladeira: a máxima de 54% no centro de BH é suspeita.</td><td>Usar modelo de terreno mais fino (levantamento a laser municipal, onde houver), ignorar pontes e túneis e trocar a máxima por um percentil.</td></tr>
+<tr><td>A extensão conta em separado calçadas e pistas mapeadas uma ao lado da outra. Por isso ela não é “quilômetros de rua”.</td><td>Agrupar as linhas paralelas da mesma rua antes de somar. O mesmo cuidado vale para os cruzamentos.</td></tr>
+<tr><td>Segurança pública, risco de atropelamento, sombra, ruído e espera no semáforo não entram.</td><td>Juntar registros de acidentes e de segurança por local, fluxo de veículos e tempo de travessia, com critério definido em pesquisa.</td></tr>
+<tr><td>O modo cadeira de rodas depende de rampas e pisos que quase nunca estão mapeados. O resultado pode incluir caminho inacessível.</td><td>Tratar como estimativa e validar com pessoas usuárias de cadeira de rodas em rotas reais.</td></tr>
+<tr><td>Não há índice único, então dois lugares não podem ser comparados por uma nota.</td><td>Definir indicadores e pesos com base no iCam 2.0 (ITDP Brasil) e validar em campo. É uma decisão de pesquisa, ainda em aberto.</td></tr>
+</tbody></table>
+
+<h2 id="sentimentos">9. Sentimentos nas redes</h2>
+<h3>9.1 Do post ao mapa</h3>
+<ol>
+<li><b>Coleta diária</b> por termos de saúde, como “UBS”, “UPA” e “fila do SUS”.</li>
+<li><b>Idioma e relevância.</b> Saem textos em espanhol ou inglês e os que citam a saúde sem falar do atendimento.</li>
+<li><b>Localização</b>, nesta ordem: coordenada do post; nome de uma unidade; nome de um município. Nomes ambíguos só valem com “MG” ou “Minas” no texto. Sem ligação com Minas, o post é descartado.</li>
+<li><b>Prazo.</b> O texto fica guardado por 7 dias. Depois restam só contagens anônimas.</li>
+</ol>
+<h3>9.2 Polaridade</h3>
+<p>Cada palavra tem uma nota no dicionário LeIA, versão em português do VADER, ampliado com palavras de saúde como “descaso” e “humanizado”. Negações (“não gostei”) e intensificadores (“muito”) alteram a nota. A soma <i class="v">s</i> vira um valor de −1 a +1:</p>
+<div class="f">polaridade = <i class="v">s</i> ÷ √(<i class="v">s</i>² + 15)
+<small>Positivo: 0,05 ou mais. Negativo: −0,05 ou menos. Neutro: entre os dois.</small></div>
+<div class="ex"><b>Exemplo.</b> Soma das notas igual a −3: −3 ÷ √(9 + 15) = −0,61, negativo.</div>
+<h3>9.3 Emoções</h3>
+<p>O dicionário NRC EmoLex associa palavras a emoções, agrupadas em quatro pares: alegria e tristeza, calma e raiva, agrado e aversão, entusiasmo e medo.</p>
+<div class="f">valor do par = (<i class="v">P</i> − <i class="v">N</i>) ÷ (<i class="v">P</i> + <i class="v">N</i>)
+<small><i class="v">P</i> e <i class="v">N</i> são as contagens do lado positivo e do negativo. Sem palavras, o valor é 0. Palavras do próprio assunto, como “hospital”, não contam.</small></div>
+<h3>9.4 Cor do município</h3>
+<p>É a média da polaridade dos posts dos últimos 30 dias. Municípios com menos de 5 posts ficam em cinza.</p>
+<h3>9.5 Limitações dos sentimentos</h3>
+<table class="lim">
+<thead><tr><th>Limitação</th><th>Como sanar</th></tr></thead>
+<tbody>
+<tr><td>Poucos dados: em 29 de dezembro de 2026 havia 6 posts na janela de 7 dias. Não permitem nenhuma conclusão.</td><td>Ativar as credenciais das redes no servidor de coleta, ampliar as fontes e só publicar médias com volume mínimo maior.</td></tr>
+<tr><td>Quem posta não representa quem usa o SUS, e reclamação aparece mais que elogio.</td><td>Não apresentar como satisfação. Comparar com a Ouvidoria do SUS e com pesquisas de amostra.</td></tr>
+<tr><td>O dicionário não entende ironia, contexto nem gíria nova.</td><td>Rotular à mão uma amostra de posts, com duas pessoas e medida de concordância, e comparar o dicionário com um modelo de linguagem em português.</td></tr>
+<tr><td>A taxa de acerto ainda não foi medida.</td><td>A mesma amostra rotulada permite publicar precisão e cobertura (<i>recall</i>) por classe.</td></tr>
+<tr><td>A ligação por nome pode errar: “Santa Casa de Caridade” pode ser de outro estado.</td><td>Exigir município ou estado também nesses nomes e revisar por amostragem.</td></tr>
+<tr><td>Cinco posts bastam para colorir um município.</td><td>Mostrar a margem de erro e o número de posts junto da cor.</td></tr>
+</tbody></table>
+
+<h2 id="tresd">10. Visualização 3D</h2>
+<p>O 3D serve para ver o terreno, não para medir. Na versão leve, o relevo é exagerado 1,5 vez por padrão para ficar visível. A altura dos prédios vem do OSM, que muitas vezes não a informa, e a luz é aproximada pela hora escolhida. Nenhum cálculo deste documento usa o 3D: a declividade vem das altitudes originais, sem exagero.</p>
+<p><b>Como melhorar:</b> usar alturas de levantamento a laser ou do cadastro das prefeituras e indicar na tela quando a altura do prédio é estimada.</p>
+
+<h2 id="prioridade">11. O que sanar primeiro</h2>
+<p>Ordem sugerida pelo efeito no resultado e pela dificuldade. As três primeiras usam dados que o projeto já tem ou que são públicos.</p>
+<table>
+<thead><tr><th style="width:5%"></th><th style="width:39%">Ação</th><th style="width:34%">O que resolve</th><th>Depende de</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Ponderar a oferta por capacidade (leitos, equipes, profissionais)</td><td>Hospital e posto contarem igual</td><td>Definir os pesos</td></tr>
+<tr><td>2</td><td>Ordenar por tempo de viagem, e não por linha reta</td><td>Proximidade enganosa</td><td>Definir a regra; mais uso do servidor de rotas</td></tr>
+<tr><td>3</td><td>Corrigir as 381 coordenadas pelo endereço</td><td>Unidades fora do “perto de mim”</td><td>Revisão manual</td></tr>
+<tr><td>4</td><td>Medir o acerto da análise de sentimentos</td><td>Não se sabe quanto ela erra</td><td>Amostra rotulada por pessoas</td></tr>
+<tr><td>5</td><td>Calcular a oferta por distância (2SFCA)</td><td>Limite municipal tratado como barreira</td><td>Itens 1 e 2</td></tr>
+<tr><td>6</td><td>Criar o índice de caminhabilidade e validar em campo</td><td>Falta de nota comparável; atributos incompletos</td><td>Definir indicadores e pesos; coleta em campo</td></tr>
+<tr><td>7</td><td>Incluir transporte público</td><td>Acesso de quem não tem carro</td><td>Dados das cidades</td></tr>
+</tbody></table>
+
+<h2 id="conferir" style="break-before: page">12. Como conferir</h2>
+<p>As regras têm testes automáticos no repositório do projeto. As decisões e seus motivos estão em <code>docs/adr/</code>.</p>
+<table>
+<thead><tr><th>Cálculo</th><th>Código</th><th>Decisão</th></tr></thead>
+<tbody>
+<tr><td>Universo, categorias, taxas</td><td><code>pipelines/etl/classificacao.py</code>, <code>carga.py</code></td><td>ADR 0003</td></tr>
+<tr><td>Cortes das cores</td><td><code>apps/web/src/app/core/escala.ts</code></td><td>ADR 0010</td></tr>
+<tr><td>Pesquisa por faixa</td><td><code>packages/domain/src/pesquisa.ts</code></td><td>ADR 0010</td></tr>
+<tr><td>Horários e idade do cadastro</td><td><code>packages/domain/src/horario.ts</code>, <code>transparencia.ts</code></td><td>ADR 0009</td></tr>
+<tr><td>Perto de mim</td><td><code>apps/api/src/estabelecimentos/</code></td><td>ADR 0003, 0008</td></tr>
+<tr><td>Rotas</td><td><code>apps/api/src/rota/</code></td><td>ADR 0005</td></tr>
+<tr><td>Caminhabilidade</td><td><code>apps/api/src/caminhabilidade/</code>, <code>packages/domain/src/caminhabilidade.ts</code></td><td>ADR 0014</td></tr>
+<tr><td>Sentimentos</td><td><code>pipelines/etl/sentimentos/</code></td><td>ADR 0012</td></tr>
+</tbody></table>
+</body>
+</html>
