@@ -69,14 +69,6 @@ const pediuDados = (doc: Document): boolean => new URLSearchParams(doc.location?
         <app-legenda [titulo]="estado.temaDef().titulo" [unidade]="estado.temaDef().unidade" [itens]="itensLegenda()" />
       </details>
     }
-    @if (noInicio() && cidades().length) {
-      <section class="cidades" aria-labelledby="t-cidades">
-        <h2 id="t-cidades">Cidades mais populosas</h2>
-        @for (c of cidades(); track c.cd) {
-          <button type="button" (click)="estado.selecionarMunicipio(c.cd)"><b>{{ c.nome }}</b>{{ numero(c.totalEstabelecimentos) }} unidades</button>
-        }
-      </section>
-    }
     @if (pronto()) {
       @defer {
         <app-controles-mapa [girando]="girando()" (girar)="controller()?.girar($event)" />
@@ -164,16 +156,6 @@ const pediuDados = (doc: Document): boolean => new URLSearchParams(doc.location?
     .chave app-legenda { display: block; padding: 12px 14px; background: var(--superficie); color: var(--texto); }
     .faixa { display: flex; width: 64px; height: 10px; border-radius: 5px; overflow: hidden; }
     .faixa i { flex: 1; }
-    .cidades { position: absolute; z-index: 4; left: 404px; right: 68px; bottom: 68px; display: flex; gap: 8px; }
-    .cidades h2 { position: absolute; bottom: 100%; margin: 0 0 6px; padding: 2px 10px; border-radius: 8px; background: var(--hud); color: var(--hud-texto); font-size: 0.75rem; font-weight: 600; }
-    .cidades button {
-      flex: 1 1 0; min-width: 0; max-width: 170px; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--superficie); color: var(--texto-suave);
-      box-shadow: 0 6px 22px rgba(6, 20, 34, 0.2); font: inherit; font-size: 0.8125rem; text-align: left; cursor: pointer;
-    }
-    .cidades b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); font-size: 0.875rem; }
-    .cidades button:hover { box-shadow: 0 0 0 2px var(--primaria); }
-    @media (max-width: 1200px) { .cidades button:nth-of-type(n + 5) { display: none; } }
-    @media (max-width: 900px), (max-height: 600px) { .cidades { display: none; } }
     @media (max-width: 900px) {
       .chave { left: 8px; top: var(--topo); bottom: auto; max-width: calc(100% - 76px); }
       .chave[open] { z-index: 8; max-height: calc(100% - var(--topo) - 8px); }
@@ -252,18 +234,9 @@ export class MapaComponent {
 
   protected readonly dados = computed(() => !this.emMunicipio() && !this.emPerto() && this.indicadores());
 
-  protected readonly numero = numero;
   protected readonly secao = computed<ItemBarra | null>(() =>
     this.fichaAberta() || this.emMunicipio() ? null : this.emPerto() ? 'perto' : this.dados() ? 'dados' : 'buscar',
   );
-  /** Tela inicial, sem nada escolhido: mostra atalhos para as maiores cidades. */
-  protected readonly noInicio = computed(
-    () => this.secao() === 'buscar' && !this.loc.escolhendo() && !this.rua.escolhendo() && !this.rua.alvo(),
-  );
-  protected readonly cidades = computed(() =>
-    [...this.estado.listaMunicipios()].sort((a, b) => (b.populacao ?? 0) - (a.populacao ?? 0)).slice(0, 6),
-  );
-
   protected irPara(item: ItemBarra): void {
     if (item !== 'perto') return this.abrir(item === 'dados');
     this.tamanhoPainel.set('meio');

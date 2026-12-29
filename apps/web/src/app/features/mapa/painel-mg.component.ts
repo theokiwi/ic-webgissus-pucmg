@@ -31,7 +31,14 @@ import { SeletoresComponent } from './seletores.component';
       </button>
       <h3>Já sabe o nome?</h3>
       <app-busca-global />
-      <aside>Selecione uma unidade para ver o endereço e descobrir como chegar.</aside>
+      @if (cidades().length) {
+        <h3 id="t-cidades">Cidades mais populosas</h3>
+        <ul class="cidades" aria-labelledby="t-cidades">
+          @for (c of cidades(); track c.cd) {
+            <li><button type="button" (click)="estado.selecionarMunicipio(c.cd)"><b>{{ c.nome }}</b>{{ num(c.totalEstabelecimentos) }} unidades</button></li>
+          }
+        </ul>
+      }
     </section>
 
     } @else {
@@ -140,7 +147,13 @@ import { SeletoresComponent } from './seletores.component';
     .busca p, h3 { margin: 0; }
     .busca p { color: var(--texto-suave); }
     h3 { font-size: 1rem; border-top: 1px solid var(--borda); padding-top: 18px; margin-top: 8px; }
-    aside { color: #14594e; background: #edfaf6; border-radius: 12px; padding: 14px; font-size: .9rem; }
+    .cidades { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .cidades button {
+      width: 100%; min-height: 56px; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 12px; background: var(--superficie);
+      color: var(--texto-suave); font: inherit; font-size: 0.8125rem; text-align: left; cursor: pointer;
+    }
+    .cidades b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); font-size: 0.875rem; }
+    .cidades button:hover { border-color: var(--primaria); background: var(--destaque); }
     .perto { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 48px; font-size: 1rem; }
     .abas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .abas button {
@@ -192,6 +205,11 @@ export class PainelMgComponent {
   protected readonly tema = this.estado.temaDef;
   protected readonly totais = this.estado.totaisRecorte;
   protected readonly num = numero;
+
+  /** Atalhos da tela inicial. */
+  protected readonly cidades = computed(() =>
+    [...this.estado.listaMunicipios()].sort((a, b) => (b.populacao ?? 0) - (a.populacao ?? 0)).slice(0, 6),
+  );
 
   /** "Minas Gerais", ou o nome da macrorregião / região de saúde escolhida nos filtros avançados. */
   protected readonly nomeRecorte = computed(() => {
