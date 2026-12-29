@@ -7,12 +7,11 @@
 # Variável (não secreta):
 #   NRC_EMOLEX_URL   link do .zip do NRC EmoLex (o léxico não pode ser versionado: licença de pesquisa)
 #
-# Agendamentos só rodam a partir da branch padrão (main).
+# Sem agendamento desde 2026-12-29: a coleta diária é a da Fly (infra/fly/deploy.sh coleta, ADR 0013). As duas
+# juntas dividiriam a mesma cota diária de buscas do YouTube e gravariam em bancos diferentes. Fica só o disparo manual.
 name: Coleta de sentimentos
 
 on:
-  schedule:
-    - cron: "0 9 * * *"   # 06:00 em Brasília
   workflow_dispatch:
 
 concurrency:

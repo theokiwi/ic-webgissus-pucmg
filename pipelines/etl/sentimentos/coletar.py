@@ -66,8 +66,9 @@ def posts_da_rede(rede: str, cli: httpx.Client, cred: dict[str, str], desde: dat
         return bluesky.coletar(cli, termos, desde, cred["BLUESKY_HANDLE"], cred["BLUESKY_APP_PASSWORD"])
     if rede == "mastodon":
         detalhes["instancias_com_falha"] = []
+        detalhes["termos_com_falha"] = []
         return mastodon.coletar(cli, termos, desde, cred["MASTODON_INSTANCIA"] or None, cred["MASTODON_TOKEN"] or None,
-                                detalhes["instancias_com_falha"])
+                                detalhes["instancias_com_falha"], detalhes["termos_com_falha"])
     return reddit.coletar(cli, termos, desde, cred["REDDIT_CLIENT_ID"], cred["REDDIT_CLIENT_SECRET"])
 
 
@@ -116,9 +117,12 @@ def main() -> int:
                     _mostrar(rede, cont, registros)
                     continue
                 cont["novos"] = banco.gravar(con, registros)
-                banco.registrar_coleta(con, rede, agora, desde, True, cont, detalhes)
+                # Coleta parcial: os posts lidos ficam, mas ela não conta como concluída. Assim a próxima execução
+                # volta ao mesmo `desde` e recupera os termos que faltaram (posts repetidos não somam de novo).
+                parcial = bool(detalhes.get("termos_com_falha"))
+                banco.registrar_coleta(con, rede, agora, desde, not parcial, cont, detalhes)
                 con.commit()
-                log(f"{rede}: {dict(cont)}")
+                log(f"{rede}: {dict(cont)}" + (f" | parcial, sem {detalhes['termos_com_falha']}" if parcial else ""))
             except Exception as e:  # uma rede não derruba as outras
                 con.rollback()
                 falhou = True

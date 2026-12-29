@@ -89,3 +89,39 @@ def test_youtube_cota_esgotada_segue_com_os_videos_ja_achados():
             raise AssertionError("deveria falhar")
         except httpx.HTTPStatusError:
             pass
+
+
+def _mastodon_falso(monkeypatch, status_por_termo):
+    """Busca do Mastodon que devolve um post por termo, ou o status de erro pedido; hashtags vazias."""
+    import httpx
+
+    from etl.sentimentos import modelos
+    monkeypatch.setattr(modelos.time, "sleep", lambda s: None)
+
+    def responder(req: httpx.Request) -> httpx.Response:
+        if not req.url.path.endswith("/search"):
+            return httpx.Response(200, json=[])
+        termo = req.url.params["q"]
+        if status := status_por_termo.get(termo):
+            return httpx.Response(status)
+        return httpx.Response(200, json={"statuses": [{
+            "uri": f"https://m/{termo}", "url": None, "language": "pt", "created_at": "2026-12-28T10:00:00Z",
+            "reblog": None, "spoiler_text": "", "account": {"acct": "a"}, "content": termo}]})
+    return httpx.Client(transport=httpx.MockTransport(responder))
+
+
+def test_mastodon_termo_com_503_nao_derruba_os_outros(monkeypatch):
+    falhos: list[str] = []
+    desde = datetime(2026, 12, 22, tzinfo=timezone.utc)
+    with _mastodon_falso(monkeypatch, {"agente de saúde": 503}) as cli:
+        posts = list(mastodon.coletar(cli, ["UPA", "agente de saúde", "SUS"], desde, "https://m", "t", [], falhos))
+    assert [p.texto for p in posts] == ["UPA", "SUS"] and falhos == ["agente de saúde"]
+
+
+def test_mastodon_falha_se_todos_os_termos_falham_ou_o_token_e_invalido(monkeypatch):
+    import httpx
+    import pytest
+    desde = datetime(2026, 12, 22, tzinfo=timezone.utc)
+    for status in ({"UPA": 503, "SUS": 503}, {"UPA": 401}):
+        with _mastodon_falso(monkeypatch, status) as cli, pytest.raises(httpx.HTTPStatusError):
+            list(mastodon.coletar(cli, ["UPA", "SUS"], desde, "https://m", "t", [], []))
