@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -14,6 +15,20 @@ from etl.sentimentos.vinculo import Gazetteer, Municipio, Unidade
 
 SCHEMA_SQL = Path(__file__).resolve().parents[3] / "infra" / "db" / "003_sentimentos.sql"
 FUSO = "America/Sao_Paulo"
+
+
+def conectar(url: str, tentativas: int = 6, espera_s: float = 20, dormir=time.sleep) -> psycopg.Connection:
+    """Conecta ao banco, insistindo por ~2 min: o Postgres gerenciado some por instantes ao reiniciar, e a
+    coleta só roda uma vez por dia."""
+    for n in range(1, tentativas + 1):
+        try:
+            return psycopg.connect(url, connect_timeout=10)
+        except psycopg.OperationalError:
+            if n == tentativas:
+                raise
+            print(f"banco indisponível (tentativa {n} de {tentativas}); nova tentativa em {espera_s:.0f} s", flush=True)
+            dormir(espera_s)
+    raise ValueError("tentativas deve ser >= 1")
 
 
 def aplicar_schema(con: psycopg.Connection) -> None:
