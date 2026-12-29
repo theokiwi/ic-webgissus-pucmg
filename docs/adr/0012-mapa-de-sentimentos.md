@@ -207,3 +207,7 @@ São regras lexicais auditáveis em `relevancia.py`. Podem perder relatos implí
 mesma frase. Os resultados não medem satisfação da população. A coleta registra `sem_relevancia` em
 `coleta.detalhes`. A revisão dos registros anteriores oculta menções incidentais e desconta suas contribuições
 dos agregados uma única vez. O expurgo segue em sete dias. Dados já anonimizados não podem ser revistos.
+
+## Atualização (2026-12-29) — coleta só na Fly
+
+A coleta deixou o GitHub Actions e o Neon e roda uma vez por dia na Fly (ADR 0013). Uma instância do Mastodon fora do ar não derruba mais a coleta das outras. As contas, com fórmulas, limitações e formas de saná-las, estão em `docs/calculos/calculos.pdf`.
