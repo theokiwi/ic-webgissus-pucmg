@@ -52,27 +52,45 @@ def hashtags(termos: Iterable[str]) -> list[str]:
 
 
 def coletar(cliente: httpx.Client, termos: list[str], desde: datetime,
-            instancia: str | None, token: str | None, falhas: list[str] | None = None) -> Iterator[Post]:
-    """Busca de texto (falha derruba a coleta) + hashtags (melhor esforço: instância fora do ar é pulada)."""
+            instancia: str | None, token: str | None, falhas: list[str] | None = None,
+            termos_com_falha: list[str] | None = None) -> Iterator[Post]:
+    """Busca de texto + hashtags (melhor esforço: instância fora do ar é pulada).
+
+    Um termo que falha por instabilidade do servidor (5xx, 429, timeout) é anotado em `termos_com_falha` e a
+    busca segue com os outros. Se todos falharem, ou se o erro for outro (ex.: token inválido), a coleta falha.
+    """
     falhas = falhas if falhas is not None else []
+    termos_com_falha = termos_com_falha if termos_com_falha is not None else []
     if instancia and token:
-        auth = {"Authorization": f"Bearer {token}"}
+        ultimo: Exception | None = None
         for termo in termos:
-            for pagina in range(PAGINAS_BUSCA):
-                d = get_json(cliente, f"{instancia}/api/v2/search", headers=auth,
-                             params={"q": termo, "type": "statuses", "limit": 40, "offset": 40 * pagina})
-                sts = d.get("statuses", [])
-                for st in sts:
-                    p = post_de(st)
-                    if p and p.criado_em >= desde:
-                        yield p
-                if len(sts) < 40:
-                    break
+            try:
+                yield from _busca(cliente, instancia, token, termo, desde)
+            except (httpx.TransportError, httpx.HTTPStatusError) as e:
+                if isinstance(e, httpx.HTTPStatusError) and e.response.status_code != 429 and e.response.status_code < 500:
+                    raise
+                termos_com_falha.append(termo)
+                ultimo = e
+        if ultimo and len(termos_com_falha) == len(termos):
+            raise ultimo
     for inst in INSTANCIAS_HASHTAG:
         try:
             yield from _hashtags(cliente, inst, termos, desde)
         except httpx.TransportError as e:
             falhas.append(f"{inst}: {e!r}"[:200])
+
+
+def _busca(cliente: httpx.Client, instancia: str, token: str, termo: str, desde: datetime) -> Iterator[Post]:
+    for pagina in range(PAGINAS_BUSCA):
+        d = get_json(cliente, f"{instancia}/api/v2/search", headers={"Authorization": f"Bearer {token}"},
+                     params={"q": termo, "type": "statuses", "limit": 40, "offset": 40 * pagina})
+        sts = d.get("statuses", [])
+        for st in sts:
+            p = post_de(st)
+            if p and p.criado_em >= desde:
+                yield p
+        if len(sts) < 40:
+            break
 
 
 def _hashtags(cliente: httpx.Client, inst: str, termos: list[str], desde: datetime) -> Iterator[Post]:
