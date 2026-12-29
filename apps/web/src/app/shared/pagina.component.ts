@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AVISO_INDEPENDENCIA } from './aviso-independencia';
 import { BarraComponent } from './barra.component';
 
 /** Moldura das páginas editoriais (/sobre, /privacidade): cabeçalho, conteúdo principal e rodapé. */
@@ -13,6 +14,7 @@ import { BarraComponent } from './barra.component';
       <ng-content />
     </main>
     <footer class="rodape">
+      <p><b>{{ aviso }}</b></p>
       <p>
         Projeto de Iniciação Científica (FAPEMIG) · Dados abertos do CNES/DATASUS e do IBGE · © colaboradores do
         OpenStreetMap
@@ -30,5 +32,6 @@ import { BarraComponent } from './barra.component';
   `,
 })
 export class PaginaComponent {
+  protected readonly aviso = AVISO_INDEPENDENCIA;
   protected readonly secao = signal(inject(Router).url.startsWith('/sobre') ? ('sobre' as const) : null);
 }

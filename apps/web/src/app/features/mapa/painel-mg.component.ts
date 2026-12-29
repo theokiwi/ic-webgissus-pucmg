@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { CATEGORIAS } from '@webgissus/domain';
 import { EstadoService } from '../../core/estado.service';
 import { TEMAS } from '../../core/temas';
+import { AVISO_INDEPENDENCIA } from '../../shared/aviso-independencia';
 import { ControleSetoresComponent } from '../../shared/controle-setores.component';
 import { decimal, numero } from '../../shared/formatadores';
 import { CabecalhoPainelComponent } from './cabecalho-painel.component';
@@ -131,6 +132,7 @@ import { SeletoresComponent } from './seletores.component';
     }
     }
       <footer class="fonte muted">
+        <p>{{ aviso }}</p>
         <p>
           Malha e população: IBGE · Estabelecimentos: CNES/DATASUS (apenas os que atendem pelo SUS). Mapa base: © OpenStreetMap,
           OpenFreeMap.
@@ -205,6 +207,7 @@ export class PainelMgComponent {
   protected readonly tema = this.estado.temaDef;
   protected readonly totais = this.estado.totaisRecorte;
   protected readonly num = numero;
+  protected readonly aviso = AVISO_INDEPENDENCIA;
 
   /** Atalhos da tela inicial. */
   protected readonly cidades = computed(() =>
