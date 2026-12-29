@@ -16,8 +16,9 @@ import {
   VIAS,
 } from '../../core/camadas-osm';
 import type { TrechoNoMapa } from '../../core/caminhada';
-import type { CamadasOsm } from '../../core/preferencias-mapa.service';
-import type { AcoesMapa, ControladorMapa, Folgas, ItemPerto, PontoRua, Vista } from './controlador';
+import type { CamadasOsm, Opcoes3d } from '../../core/preferencias-mapa.service';
+import type { AcoesMapa, ControladorMapa, EventosMapa, Folgas, ItemPerto, PontoRua, Vista } from './controlador';
+import { Relevo3d } from './relevo3d';
 
 export type { AcoesMapa, Folgas } from './controlador';
 
@@ -129,16 +130,18 @@ export class MapaController implements ControladorMapa {
   private escolhendo = false;
   private setoresLigados = false;
   private camadasOsm: CamadasOsm | null = null;
+  private relevo!: Relevo3d;
 
   private constructor(
     private readonly ml: typeof import('maplibre-gl'),
     private readonly acoes: AcoesMapa,
+    private readonly eventos: EventosMapa,
   ) {}
 
   /** Carrega MapLibre e pmtiles sob demanda e inicia o mapa. */
-  static async criar(container: HTMLElement, acoes: AcoesMapa, vista: Vista | null = null): Promise<MapaController> {
+  static async criar(container: HTMLElement, acoes: AcoesMapa, eventos: EventosMapa, vista: Vista | null = null): Promise<MapaController> {
     const [ml, pm] = await Promise.all([import('maplibre-gl'), import('pmtiles')]);
-    const c = new MapaController(ml, acoes);
+    const c = new MapaController(ml, acoes, eventos);
     c.iniciar(container, pm, vista);
     return c;
   }
@@ -159,13 +162,14 @@ export class MapaController implements ControladorMapa {
       attributionControl: { compact: true, customAttribution: ATRIBUICAO_DADOS },
       cooperativeGestures: false,
     });
-    this.map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    this.map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
     this.map.addControl(new ControlePerto(() => this.acoes.pertoDeMim()), 'top-right');
     this.popup = new Popup({ maxWidth: '320px', closeButton: true });
     this.dica = new Popup({ closeButton: false, closeOnClick: false, offset: 8, className: 'dica' });
     this.map.once('style.load', () => {
       this.adicionarCamadas();
       this.ligarInteracao();
+      this.relevo = new Relevo3d(this.map, (g) => this.eventos.giro(g));
       if (this.camadasOsm) this.definirCamadasOsm(this.camadasOsm);
       this.acoes.pronto();
     });
@@ -543,11 +547,11 @@ export class MapaController implements ControladorMapa {
   }
 
   enquadrar(bbox: BBox, folgas: Folgas, animar = true): void {
-    this.map.fitBounds(bbox, { padding: folgas, duration: animar ? 800 : 0, maxZoom: 15 });
+    this.map.fitBounds(bbox, { ...this.relevo.inclinacao, padding: folgas, duration: animar ? 800 : 0, maxZoom: 15 });
   }
 
   focar(lon: number, lat: number, folgas: Folgas): void {
-    this.map.easeTo({ center: [lon, lat], zoom: Math.max(this.map.getZoom(), 14), padding: folgas, duration: 700 });
+    this.map.easeTo({ center: [lon, lat], zoom: Math.max(this.map.getZoom(), 14), ...this.relevo.inclinacao, padding: folgas, duration: 700 });
   }
 
   definirSetores(ligado: boolean): void {
@@ -558,7 +562,7 @@ export class MapaController implements ControladorMapa {
   /** Aproxima até `zoom` mantendo o centro visível; não faz nada se o mapa já estiver mais perto. */
   aproximarAte(zoom: number, folgas: Folgas): void {
     if (this.map.getZoom() >= zoom) return;
-    this.map.easeTo({ zoom, padding: folgas, duration: 800 });
+    this.map.easeTo({ zoom, ...this.relevo.inclinacao, padding: folgas, duration: 800 });
   }
 
   /** Desenha (ou limpa) o círculo do raio ativo em torno do ponto de busca. */
@@ -627,7 +631,7 @@ export class MapaController implements ControladorMapa {
         [Math.min(...lons), Math.min(...lats)],
         [Math.max(...lons), Math.max(...lats)],
       ],
-      { padding: folgas, duration: 800, maxZoom },
+      { ...this.relevo.inclinacao, padding: folgas, duration: 800, maxZoom },
     );
   }
 
@@ -732,9 +736,16 @@ export class MapaController implements ControladorMapa {
     return { lon: c.lng, lat: c.lat, zoom: this.map.getZoom(), rumo: this.map.getBearing(), inclinacao: this.map.getPitch() };
   }
 
-  /** O 2D fica de cima (sem inclinação), mas mantém centro, zoom e rumo da vista vinda do 3D. */
+  definir3d(o: Opcoes3d | null): void {
+    this.relevo.aplicar(o);
+  }
+
+  girar(ligar: boolean): void {
+    this.relevo.girar(ligar);
+  }
+
   irPara(v: Vista, animar = false): void {
-    const alvo = { center: [v.lon, v.lat] as LngLatLike, zoom: Math.max(3, Math.min(v.zoom, 18)), bearing: v.rumo, pitch: 0 };
+    const alvo = { center: [v.lon, v.lat] as LngLatLike, zoom: Math.max(3, Math.min(v.zoom, 18)), bearing: v.rumo, pitch: v.inclinacao };
     if (animar) this.map.easeTo({ ...alvo, duration: 700 });
     else this.map.jumpTo(alvo);
   }
@@ -744,6 +755,7 @@ export class MapaController implements ControladorMapa {
   }
 
   destruir(): void {
+    this.relevo?.destruir();
     this.popup?.remove();
     this.dica?.remove();
     this.map?.remove();

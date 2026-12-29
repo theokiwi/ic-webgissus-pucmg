@@ -3,8 +3,8 @@ import { computed, DOCUMENT, inject, Injectable, PLATFORM_ID, signal } from '@an
 
 /**
  * Versão do aplicativo (ADR 0011), escolhida ao abrir o site:
- * - gratuita: Cesium ion (Community) e Street View sempre gratuito (Mapillary + link para o Google);
- * - completa: além disso, prédios fotorrealistas e Street View do Google.
+ * - gratuita: 3D leve no próprio MapLibre, com dados abertos, e Street View sempre gratuito (Mapillary + link para o Google);
+ * - completa: 3D em CesiumJS com os prédios fotorrealistas do Google e o Street View do Google.
  */
 export type Versao = 'gratuita' | 'completa';
 

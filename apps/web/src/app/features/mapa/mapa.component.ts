@@ -15,11 +15,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { EstadoService } from '../../core/estado.service';
-import { PreferenciasMapaService, type ModoMapa } from '../../core/preferencias-mapa.service';
+import { PreferenciasMapaService } from '../../core/preferencias-mapa.service';
 import { VersaoService } from '../../core/versao.service';
 import { RuaComponent } from '../rua/rua.component';
 import { RuaService } from '../rua/rua.service';
-import type { AcoesMapa, Contexto3d, ControladorMapa } from './controlador';
+import type { AcoesMapa, ControladorMapa, EventosMapa } from './controlador';
 import { ControlesMapaComponent } from './controles-mapa.component';
 import { EscolhaVersaoComponent } from './escolha-versao.component';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
@@ -31,6 +31,9 @@ import { PainelMunicipioComponent } from '../municipio/painel-municipio.componen
 import { PainelPertoComponent } from '../perto/painel-perto.component';
 import { MapaController, type Folgas } from './mapa-controller';
 import { PainelMgComponent } from './painel-mg.component';
+
+/** MapLibre: 2D e 3D leve. Cesium: 3D completo, com os prédios do Google (ADR 0011). */
+type Motor = 'maplibre' | 'cesium';
 
 @Component({
   selector: 'app-mapa',
@@ -69,7 +72,7 @@ import { PainelMgComponent } from './painel-mg.component';
     }
     @if (pronto()) {
       @defer {
-        <app-controles-mapa [style.top.px]="prefs.modo() === '3d' ? 164 : 132" [girando]="girando()" (girar)="controller()?.girar?.($event)" />
+        <app-controles-mapa [girando]="girando()" (girar)="controller()?.girar($event)" />
       }
     }
 
@@ -110,7 +113,7 @@ import { PainelMgComponent } from './painel-mg.component';
 
     <div class="carregando" aria-live="polite" role="status">
       @if (estado.carregandoGeral() || iniciando()) {
-        <div class="overlay"><span class="giro" aria-hidden="true"></span> {{ iniciando() && prefs.modo() === '3d' ? 'Abrindo o globo 3D…' : 'Carregando…' }}</div>
+        <div class="overlay"><span class="giro" aria-hidden="true"></span> {{ motorAtivo === 'cesium' && iniciando() ? 'Abrindo o globo 3D…' : 'Carregando…' }}</div>
       }
     </div>
 
@@ -230,15 +233,14 @@ export class MapaComponent {
   protected readonly mostrarEscolhaVersao = computed(
     () => this.renderizado() && this.versao.escolhendo(),
   );
-  private modoAtivo: ModoMapa | null = null;
+  protected motorAtivo: Motor | null = null;
   private geracao = 0;
   private temporizadorAviso?: ReturnType<typeof setTimeout>;
 
-  private readonly contexto3d = computed<Contexto3d>(() => ({
-    versao: this.versao.versao() ?? 'gratuita',
-    ionToken: this.estado.meta.dado()?.mapas?.cesiumIon ?? null,
-    opcoes: this.prefs.opcoes3d(),
-  }));
+  private readonly tokenIon = computed(() => this.estado.meta.dado()?.mapas?.cesiumIon ?? null);
+  /** O ion só aceita o token nos domínios liberados no painel dele: null = ainda não testado. */
+  private readonly ionAceito = signal<boolean | null>(null);
+  private readonly querCesium = computed(() => this.prefs.modo() === '3d' && this.versao.completa());
   protected readonly iniciando = signal(false);
   protected readonly erroMapa = signal<string | null>(null);
 
@@ -283,12 +285,19 @@ export class MapaComponent {
       clearTimeout(this.temporizadorAviso);
     });
 
-    // Cria o mapa (2D ou 3D) e troca quando o modo muda; o 3D espera os tokens de /api/meta.
+    // O 3D completo (Cesium) depende do token do ion; sem ele, ou se for recusado, vale o 3D leve.
+    effect(() => {
+      if (!this.renderizado() || !this.querCesium() || this.ionAceito() !== null || this.estado.meta.carregando()) return;
+      const token = this.tokenIon();
+      untracked(() => void this.testarIon(token));
+    });
+    // Cria o mapa e troca de motor quando preciso. 2D e 3D leve são o mesmo mapa: só muda o relevo.
     effect(() => {
       if (!this.renderizado()) return;
-      const modo = this.prefs.modo();
-      if (modo === '3d' && this.estado.meta.carregando()) return;
-      untracked(() => void this.trocarMotor(modo));
+      const quer = this.querCesium();
+      const aceito = this.ionAceito();
+      if (quer && aceito === null) return;
+      untracked(() => void this.trocarMotor(quer && aceito ? 'cesium' : 'maplibre'));
     });
 
     const comMapa = () => (this.pronto() ? this.controller() : null);
@@ -340,8 +349,8 @@ export class MapaComponent {
     });
     effect(() => {
       const c = comMapa();
-      const ctx = this.contexto3d();
-      if (c?.definirOpcoes3d) c.definirOpcoes3d(ctx);
+      const opcoes = this.prefs.modo() === '3d' ? this.prefs.opcoes3d() : null;
+      if (c) c.definir3d(opcoes);
     });
     effect(() => {
       const c = comMapa();
@@ -427,10 +436,21 @@ export class MapaComponent {
     };
   }
 
-  /** Destroi o mapa atual e cria o do modo pedido, na mesma vista. */
-  private async trocarMotor(modo: ModoMapa): Promise<void> {
-    if (modo === this.modoAtivo) return;
-    this.modoAtivo = modo;
+  /** Pergunta ao Cesium ion se ele aceita o token neste domínio, antes de baixar os ~4 MB do Cesium. */
+  private async testarIon(token: string | null): Promise<void> {
+    const aceito =
+      token !== null &&
+      (await fetch(`https://api.cesium.com/v1/assets/1/endpoint?access_token=${encodeURIComponent(token)}`)
+        .then((r) => r.ok)
+        .catch(() => false));
+    if (!aceito) this.avisar('O 3D completo não está disponível neste endereço. Mostrando o 3D leve.');
+    this.ionAceito.set(aceito);
+  }
+
+  /** Destroi o mapa atual e cria o do motor pedido, na mesma vista. */
+  private async trocarMotor(motor: Motor): Promise<void> {
+    if (motor === this.motorAtivo) return;
+    this.motorAtivo = motor;
     const geracao = ++this.geracao;
     const anterior = this.controller();
     const vista = anterior?.vista() ?? null;
@@ -443,19 +463,20 @@ export class MapaComponent {
     el.className = 'canvas';
     this.iniciando.set(true);
     this.erroMapa.set(null);
+    const eventos: EventosMapa = { aviso: (m) => this.avisar(m), giro: (g) => this.girando.set(g) };
     try {
       let c: ControladorMapa;
-      if (modo === '3d') {
+      if (motor === 'cesium') {
         const { Mapa3dController } = await import('../mapa3d/mapa3d-controller');
         c = await Mapa3dController.criar(
           el,
           this.acoes(geracao),
-          { aviso: (m) => this.avisar(m), giro: (g) => this.girando.set(g) },
-          this.contexto3d(),
+          eventos,
+          { ionToken: this.tokenIon()!, opcoes: this.prefs.opcoes3d() },
           vista,
         );
       } else {
-        c = await MapaController.criar(el, this.acoes(geracao), vista);
+        c = await MapaController.criar(el, this.acoes(geracao), eventos, vista);
       }
       if (geracao !== this.geracao) {
         c.destruir();
@@ -465,10 +486,9 @@ export class MapaComponent {
     } catch {
       if (geracao !== this.geracao) return;
       this.iniciando.set(false);
-      if (modo === '3d') {
-        this.avisar('Não foi possível abrir o globo 3D neste aparelho. Voltamos ao mapa 2D.');
-        this.modoAtivo = null;
-        this.prefs.modo.set('2d');
+      if (motor === 'cesium') {
+        this.avisar('Não foi possível abrir o 3D completo neste aparelho. Mostrando o 3D leve.');
+        this.ionAceito.set(false);
       } else {
         this.erroMapa.set('Não foi possível iniciar o mapa. Verifique se o seu navegador tem WebGL ativado e recarregue a página.');
       }

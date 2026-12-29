@@ -3,13 +3,13 @@ import { distanciaDoZoom, enquadramento, metrosPorPixel, zoomDaDistancia } from 
 import { TILES_OSM } from '../../core/camadas-osm';
 import type { TrechoNoMapa } from '../../core/caminhada';
 import { circuloGeoJSON, type PontoFeature } from '../../core/geojson';
-import type { CamadasOsm } from '../../core/preferencias-mapa.service';
+import type { CamadasOsm, Opcoes3d } from '../../core/preferencias-mapa.service';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
 import type { Tema } from '../../core/temas';
 import type {
   AcoesMapa,
-  Contexto3d,
   ControladorMapa,
+  EventosMapa,
   Folgas,
   ItemPerto,
   PontoRua,
@@ -20,13 +20,12 @@ import { carregarCesium, ehMovel, type Cesium, type CesiumNS } from './cesium';
 import * as desenho from './desenho';
 import * as icones from './icones';
 import { criarProvedor, type Parte } from './provedor-imagem';
-import { criarTerrenoTerrarium } from './terreno';
 import { FonteVetorial, type Limites } from './vetorial';
 
-/** Avisos e estados que o 3D devolve ao componente. */
-export interface Eventos3d {
-  aviso(msg: string | null): void;
-  giro(ativo: boolean): void;
+/** O que o componente entrega ao abrir: token do ion (já testado neste domínio) e as opções do 3D. */
+export interface Contexto3d {
+  ionToken: string;
+  opcoes: Opcoes3d;
 }
 
 type Slot = 'usoSolo' | 'protegidas' | 'mascara' | 'coropletico' | 'setores' | 'regioes' | 'selecao' | 'rodovias';
@@ -48,6 +47,8 @@ type ParteSlot = Parte & { osm?: boolean };
 const LIMITES_MASCARA: Limites = { oeste: -62, sul: -32, leste: -30, norte: -6 };
 /** Abaixo desta altura (m) entram os prédios do Google e o globo (com o coroplético) sai. */
 const ALTURA_GOOGLE = 6_000;
+/** Abaixo desta altura (m) aparecem os prédios do OSM, reserva dos do Google. */
+const ALTURA_OSM = 12_000;
 /** Acima desta altura a máscara fora de MG some (visão do espaço). */
 const ALTURA_MASCARA = 3_000_000;
 /** Altitude média de MG, usada enquanto o relevo do alvo ainda não carregou. */
@@ -64,7 +65,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe?: string, text
   return e;
 }
 
-/** Encapsula o CesiumJS (só no navegador). Mesma interface do 2D (ADR 0011). */
+/** 3D completo: encapsula o CesiumJS (só no navegador), com a mesma interface do MapLibre (ADR 0011). */
 export class Mapa3dController implements ControladorMapa {
   private viewer!: CesiumNS.Viewer;
   private handler!: CesiumNS.ScreenSpaceEventHandler;
@@ -83,7 +84,9 @@ export class Mapa3dController implements ControladorMapa {
   private readonly posicoes = new Map<string, [number, number]>();
   private selecionado: string | null = null;
 
-  private ctx3d!: Contexto3d;
+  private opcoes!: Opcoes3d;
+  /** O relevo atual tem normais (só pedidas com a luz do sol ligada). */
+  private relevoComNormais = false;
   private tema: { prop: string; quebras: readonly number[]; cores: readonly string[] } | null = null;
   private emMunicipio = false;
   private emPerto = false;
@@ -105,8 +108,6 @@ export class Mapa3dController implements ControladorMapa {
   private readonly dom: HTMLElement[] = [];
   private removerTick: (() => void) | null = null;
   private girando = false;
-  /** O app já pediu um enquadramento (cancela o voo de abertura). */
-  private cameraPedida = false;
   private agendado = false;
   /** Câmera em movimento (arrasto, zoom, voo): o hover espera parar. */
   private cameraMovendo = false;
@@ -118,13 +119,13 @@ export class Mapa3dController implements ControladorMapa {
     private readonly C: Cesium,
     private readonly container: HTMLElement,
     private readonly acoes: AcoesMapa,
-    private readonly eventos: Eventos3d,
+    private readonly eventos: EventosMapa,
   ) {}
 
   static async criar(
     container: HTMLElement,
     acoes: AcoesMapa,
-    eventos: Eventos3d,
+    eventos: EventosMapa,
     ctx: Contexto3d,
     vista: Vista | null,
   ): Promise<Mapa3dController> {
@@ -138,8 +139,9 @@ export class Mapa3dController implements ControladorMapa {
 
   private async iniciar(ctx: Contexto3d, vista: Vista | null): Promise<void> {
     const C = this.C;
-    this.ctx3d = ctx;
-    if (ctx.ionToken) C.Ion.defaultAccessToken = ctx.ionToken;
+    this.opcoes = ctx.opcoes;
+    this.relevoComNormais = ctx.opcoes.luzSolar;
+    C.Ion.defaultAccessToken = ctx.ionToken;
     const origem = location.origin;
     [this.municipios, this.regioesFonte, this.setoresFonte] = await Promise.all([
       FonteVetorial.abrir(`${origem}/tiles/municipios.pmtiles`, ['municipios']),
@@ -166,10 +168,9 @@ export class Mapa3dController implements ControladorMapa {
       // Só redesenha quando algo muda: economiza bateria e GPU no celular.
       requestRenderMode: true,
       maximumRenderTimeChange: Infinity,
-      msaaSamples: this.movel ? 1 : 4,
-      ...(ctx.ionToken
-        ? { terrain: C.Terrain.fromWorldTerrain({ requestVertexNormals: true, requestWaterMask: !this.movel }) }
-        : { terrainProvider: criarTerrenoTerrarium(C) }),
+      // Sem MSAA: a suavização 4× quadruplica o trabalho por pixel; o FXAA abaixo chega perto por uma fração disso.
+      msaaSamples: 1,
+      terrain: this.relevo(ctx.opcoes.luzSolar),
     });
     const s = this.viewer.scene;
     s.globe.depthTestAgainstTerrain = true;
@@ -177,8 +178,8 @@ export class Mapa3dController implements ControladorMapa {
     // (que espera a GPU) a cada quadro de zoom/arrasto, e o hover também. O raio contra o relevo basta.
     s.useDepthPicking = false;
     s.globe.baseColor = C.Color.fromCssColorString('#dfe6ea');
-    s.globe.maximumScreenSpaceError = this.movel ? 3 : 2;
-    s.globe.tileCacheSize = this.movel ? 60 : 200;
+    s.globe.maximumScreenSpaceError = this.movel ? 4 : 3;
+    s.globe.tileCacheSize = this.movel ? 60 : 100;
     s.globe.preloadSiblings = false;
     s.fog.enabled = true;
     s.postProcessStages.fxaa.enabled = !this.movel;
@@ -202,7 +203,7 @@ export class Mapa3dController implements ControladorMapa {
 
     this.criarControles();
     this.ligarInteracao();
-    this.definirOpcoes3d(ctx);
+    this.definir3d(ctx.opcoes);
     this.posicaoInicial(vista);
     this.acoes.pronto();
   }
@@ -222,15 +223,8 @@ export class Mapa3dController implements ControladorMapa {
       return;
     }
     const mg: BBox = [-51.05, -22.93, -39.85, -14.22];
-    if (reduzir) {
-      this.enquadrar(mg, { top: 0, right: 0, bottom: 0, left: 0 }, false);
-      return;
-    }
-    this.viewer.camera.setView({ destination: this.C.Cartesian3.fromDegrees(-46, -17, 22_000_000) });
-    // Abertura do espaço até MG, a não ser que o app já tenha pedido outro enquadramento (URL de município etc.).
-    setTimeout(() => {
-      if (!this.destruido && !this.cameraPedida) this.enquadrar(mg, { top: 0, right: 0, bottom: 0, left: 0 });
-    }, 300);
+    // Abre já em Minas: o voo desde o espaço baixava relevo e imagem do planeta inteiro pelo caminho.
+    this.enquadrar(mg, { top: 0, right: 0, bottom: 0, left: 0 }, false);
   }
 
   // --- camadas de imagem -------------------------------------------------------------------------
@@ -319,29 +313,10 @@ export class Mapa3dController implements ControladorMapa {
     const C = this.C;
     const camadas = this.viewer.imageryLayers;
     if (this.base) camadas.remove(this.base, true);
-    const satelite = this.ctx3d.opcoes.base === 'satelite';
-    if (this.ctx3d.ionToken) {
-      this.base = C.ImageryLayer.fromProviderAsync(
-        C.createWorldImageryAsync({
-          style: satelite ? C.IonWorldImageryStyle.AERIAL_WITH_LABELS : C.IonWorldImageryStyle.ROAD,
-        }),
-      );
-    } else {
-      this.base = new C.ImageryLayer(
-        satelite
-          ? new C.UrlTemplateImageryProvider({
-              url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/{z}/{y}/{x}.jpg',
-              maximumLevel: 15,
-              credit: new C.Credit('Sentinel-2 cloudless 2023 por EOX IT Services GmbH (dados Copernicus Sentinel modificados)'),
-            })
-          : new C.UrlTemplateImageryProvider({
-              url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-              subdomains: 'abcd',
-              maximumLevel: 19,
-              credit: new C.Credit('© colaboradores do OpenStreetMap © CARTO'),
-            }),
-      );
-    }
+    const satelite = this.opcoes.base === 'satelite';
+    this.base = C.ImageryLayer.fromProviderAsync(
+      C.createWorldImageryAsync({ style: satelite ? C.IonWorldImageryStyle.AERIAL_WITH_LABELS : C.IonWorldImageryStyle.ROAD }),
+    );
     camadas.add(this.base, 0);
     this.render();
   }
@@ -377,11 +352,22 @@ export class Mapa3dController implements ControladorMapa {
 
   // --- prédios, relevo e luz ---------------------------------------------------------------------
 
-  definirOpcoes3d(ctx: Contexto3d): void {
-    const anterior = this.ctx3d;
-    this.ctx3d = ctx;
-    if (anterior.opcoes.base !== ctx.opcoes.base) this.trocarBase();
-    this.viewer.scene.verticalExaggeration = ctx.opcoes.exagero;
+  /** As normais só servem à luz do sol e pesam em cada tile; a máscara d'água (brilho do mar) não faz falta em Minas. */
+  private relevo(comNormais: boolean): CesiumNS.Terrain {
+    return this.C.Terrain.fromWorldTerrain({ requestVertexNormals: comNormais, requestWaterMask: false });
+  }
+
+  definir3d(o: Opcoes3d | null): void {
+    // `null` = voltar ao mapa plano: o componente destrói este controlador logo em seguida.
+    if (!o) return;
+    const anterior = this.opcoes;
+    this.opcoes = o;
+    if (anterior.base !== o.base) this.trocarBase();
+    if (o.luzSolar && !this.relevoComNormais) {
+      this.relevoComNormais = true;
+      this.viewer.scene.setTerrain(this.relevo(true));
+    }
+    this.viewer.scene.verticalExaggeration = o.exagero;
     this.aplicarLuz();
     void this.atualizarPredios();
     this.render();
@@ -389,7 +375,7 @@ export class Mapa3dController implements ControladorMapa {
 
   private aplicarLuz(): void {
     const C = this.C;
-    const o = this.ctx3d.opcoes;
+    const o = this.opcoes;
     // Sem a luz do sol, fixa 13 h para os prédios nunca ficarem no escuro.
     const hora = o.luzSolar ? o.hora : 13;
     const hoje = new Date();
@@ -403,17 +389,15 @@ export class Mapa3dController implements ControladorMapa {
 
   private async atualizarPredios(): Promise<void> {
     const C = this.C;
-    const { versao, ionToken, opcoes } = this.ctx3d;
-    const querPredios = Boolean(ionToken) && opcoes.predios;
-    const querGoogle = querPredios && versao === 'completa';
+    const querPredios = this.opcoes.predios;
     if (this.carregandoPredios) return;
     this.carregandoPredios = true;
     try {
-      if (querGoogle && !this.google && !this.googleFalhou) {
+      if (querPredios && !this.google && !this.googleFalhou) {
         try {
           this.google = await C.createGooglePhotorealistic3DTileset(
             { onlyUsingWithGoogleGeocoder: true },
-            { maximumScreenSpaceError: this.movel ? 24 : 16, cacheBytes: (this.movel ? 256 : 768) * 1024 * 1024 },
+            { maximumScreenSpaceError: this.movel ? 24 : 16, cacheBytes: (this.movel ? 128 : 256) * 1024 * 1024 },
           );
           if (this.destruido) return;
           this.viewer.scene.primitives.add(this.google);
@@ -423,8 +407,7 @@ export class Mapa3dController implements ControladorMapa {
           this.eventos.aviso('Prédios fotorrealistas do Google indisponíveis (ative-os na conta do Cesium ion). Mostrando OSM Buildings.');
         }
       }
-      const usarGoogle = querGoogle && Boolean(this.google);
-      const querOsm = querPredios && !usarGoogle;
+      const querOsm = querPredios && !this.google;
       if (querOsm && !this.osmPredios && !this.osmFalhou) {
         try {
           this.osmPredios = await C.createOsmBuildingsAsync();
@@ -436,22 +419,19 @@ export class Mapa3dController implements ControladorMapa {
           this.eventos.aviso('Prédios 3D (OSM Buildings) indisponíveis.');
         }
       }
-      if (this.osmPredios) this.osmPredios.show = querOsm;
       this.alternarGlobo();
     } finally {
       this.carregandoPredios = false;
     }
     // A opção pode ter mudado enquanto carregava.
-    const agora = this.ctx3d;
-    if (agora.versao !== versao || agora.opcoes.predios !== opcoes.predios) void this.atualizarPredios();
+    if (this.opcoes.predios !== querPredios) void this.atualizarPredios();
   }
 
   /** Com os prédios do Google perto do chão, esconde o globo (o tileset do Google já tem o terreno). */
   private alternarGlobo(): void {
-    const usarGoogle =
-      Boolean(this.google) && this.ctx3d.versao === 'completa' && this.ctx3d.opcoes.predios && Boolean(this.ctx3d.ionToken);
-    const perto = this.viewer.camera.positionCartographic.height < ALTURA_GOOGLE;
-    const google = usarGoogle && perto;
+    const altura = this.viewer.camera.positionCartographic.height;
+    const google = Boolean(this.google) && this.opcoes.predios && altura < ALTURA_GOOGLE;
+    if (this.osmPredios) this.osmPredios.show = !this.google && this.opcoes.predios && altura < ALTURA_OSM;
     if (this.google) this.google.show = google;
     // O globo só sai quando os tiles do Google já cobrem a vista (senão a tela fica preta enquanto
     // carregam). Depois de sair, fica fora até a câmera subir, para não piscar a cada tile novo.
@@ -709,7 +689,6 @@ export class Mapa3dController implements ControladorMapa {
   /** Olha para (lon, lat) a `distancia` metros, com rumo e inclinação em graus. */
   private olhar(lon: number, lat: number, distancia: number, rumo: number, inclinacao: number, animar: boolean): void {
     const C = this.C;
-    this.cameraPedida = true;
     const alvo = C.Cartesian3.fromDegrees(lon, lat, this.alturaDoChao(lon, lat) * this.viewer.scene.verticalExaggeration);
     const pitch = -C.Math.toRadians(90 - Math.min(Math.max(inclinacao, 0), 80));
     const offset = new C.HeadingPitchRange(C.Math.toRadians(rumo), Math.min(pitch, -0.05), Math.max(distancia, 60));
