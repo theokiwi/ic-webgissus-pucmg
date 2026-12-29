@@ -46,7 +46,9 @@ Para deploy automático (CI), usar um token de deploy por app e com validade (`f
 
 - **Valhalla liga em segundos.** O entrypoint da imagem oficial copiava ~2 GB a cada partida (2 min 11 s), e as rotas davam 503 depois de um tempo sem uso. A imagem passou a chamar o `valhalla_service` direto. Medido em produção: primeira rota com a máquina parada em 3,9 s; as seguintes em ~0,3 a 1,3 s.
 - **Sempre ligado (decisão do autor):** o Valhalla deixa de parar sem tráfego (`min_machines_running = 1`), como o site e a API, por ~US$ 11/mês a mais.
-- **Sentimentos:** os posts que o GitHub Actions gravou só no Neon foram unidos ao banco da Fly com `infra/fly/sentimentos-do-neon.sh` (simula por padrão; `--gravar` grava). O agendamento do workflow foi desligado e a coleta roda só na Fly. Faltam lá as credenciais do YouTube, do Bluesky e do Mastodon: sem elas, só as hashtags públicas do Mastodon são lidas.
+- **Sentimentos:** os posts que o GitHub Actions gravou só no Neon foram unidos ao banco da Fly com `infra/fly/sentimentos-do-neon.sh` (simula por padrão; `--gravar` grava). O agendamento do workflow foi desligado e a coleta roda só na Fly. As credenciais do YouTube, do Bluesky e do Mastodon estão nos segredos da máquina; falta só o Reddit, que exige aprovação (ADR 0012). Segredo novo só chega à máquina depois de `pnpm deploy:fly coleta`.
+- **Cesium ion:** a Fly usa um token próprio (`webgissus-mg-fly`), restrito ao endereço dela. Editar as URLs de um token existente gera outro e desativa o antigo, o que derrubaria a Vercel e o ambiente local.
+- **Queda curta do banco:** em 29/12 o Postgres gerenciado recusou conexões por 1 a 2 minutos, sem causa informada. A coleta agora insiste por ~2 min e a API limita a espera por conexão a 10 s.
 
 ## Consequências
 
