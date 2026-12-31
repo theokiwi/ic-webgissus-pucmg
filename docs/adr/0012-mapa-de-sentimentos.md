@@ -211,3 +211,20 @@ dos agregados uma única vez. O expurgo segue em sete dias. Dados já anonimizad
 ## Atualização (2026-12-29) — coleta só na Fly
 
 A coleta deixou o GitHub Actions e o Neon e roda uma vez por dia na Fly (ADR 0013). Uma instância do Mastodon fora do ar não derruba mais a coleta das outras. As contas, com fórmulas, limitações e formas de saná-las, estão em `docs/calculos/calculos.pdf`.
+
+## Revisão (2026-12-31): marcações incorretas
+
+O autor relatou posts marcados de forma incorreta. Dos 16 posts guardados, 9 não falavam do serviço ou estavam no lugar errado, e a polaridade de vários saía positiva em reclamações. Decisões do autor:
+
+| Ponto | Decisão |
+|---|---|
+| Relevância de comentários | O vídeo deixa de bastar como contexto. Uma frase entra se citar um termo de serviço (P1) nela ou numa vizinha, ou uma palavra de atendimento (médico, enfermeiro, atendimento, consulta, plantão, remédio, exame, leito…) nela mesma. Perde relatos implícitos ("fiquei 6 horas esperando") |
+| Nomes genéricos de unidade | Nome que, sem o tipo, só tem qualificadores ("municipal", "regional", "de misericórdia", "geral"…) só liga à unidade com o município dela citado, mesmo se for único em MG. "Hospital Municipal de NH" (Novo Hamburgo, RS) caía em Governador Valadares |
+| Léxico de saúde | Novas entradas negativas (atrasado, cancelado, "sem médico", "médico nenhum", "ninguém atendendo", "sem atendimento", "sem previsão"…) e expressões de mais de uma palavra. Valor 0 tira a palavra do léxico ("nh", "anexo": artefatos da tradução do LeIA). **Lista para revisão do autor** |
+| Reprocessar | Os posts dos últimos 7 dias foram reprocessados (`etl/sentimentos/reprocessar.py --aplicar`) e os agregados corrigidos na mesma transação |
+
+Decisões técnicas da mesma revisão:
+- **Palavras do assunto sem valência.** O LeIA dá nota positiva a "pronto" (+1,5) e "socorro" (+1,7), de pronto-socorro, e a "popular" (+1,8), de farmácia popular. Como na P5 para as emoções, as palavras dos termos de serviço e dos tipos de unidade saem do léxico de valência.
+- **Expressões não são invertidas pela negação.** Elas já trazem a negação: "não tinha médico, sem médico de novo" saía positivo porque o "não" invertia "sem médico".
+- **"Fechado" sem valência.** Conta para a relevância, mas não para a polaridade: aparece em avisos de feriado ("UBSs fechadas no Natal") e em "total oficial fechado".
+- **Limitação:** avisos de funcionamento com "sem atendimento" ("sem atendimento presencial no feriado") saem negativos.

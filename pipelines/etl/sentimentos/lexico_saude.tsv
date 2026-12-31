@@ -33,3 +33,25 @@ acolhedora	1.9	feminino de "acolhedor" (LeIA)
 atenciosa	1.9	feminino de "atencioso" (LeIA)
 rapida	0.8	feminino de "rapido" (LeIA)
 obrigada	1.9	feminino de "obrigado" (LeIA)
+atrasado	-1.4	proposta 2026-12-31: mesmo valor de "atraso" no LeIA
+atrasada	-1.4	proposta 2026-12-31
+atrasados	-1.4	proposta 2026-12-31
+atrasadas	-1.4	proposta 2026-12-31
+cancelado	-1.3	proposta 2026-12-31: consulta ou cirurgia cancelada
+cancelada	-1.3	proposta 2026-12-31
+canceladas	-1.3	proposta 2026-12-31
+cancelados	-1.3	proposta 2026-12-31
+sem medico	-2.0	proposta 2026-12-31: expressão
+sem medicos	-2.0	proposta 2026-12-31: expressão
+nenhum medico	-2.0	proposta 2026-12-31: expressão
+medico nenhum	-2.0	proposta 2026-12-31: expressão
+sem atendimento	-2.0	proposta 2026-12-31: expressão
+ninguem atende	-2.0	proposta 2026-12-31: expressão
+ninguem atendendo	-2.0	proposta 2026-12-31: expressão
+ninguem atendeu	-2.0	proposta 2026-12-31: expressão
+nao atende	-1.5	proposta 2026-12-31: expressão
+plantao vazio	-2.0	proposta 2026-12-31: expressão
+sem previsao	-1.5	proposta 2026-12-31: expressão
+anexo	0	neutraliza: artefato da tradução do LeIA (+1,2)
+anexos	0	neutraliza: artefato da tradução do LeIA (+1,1)
+nh	0	neutraliza: artefato da tradução do LeIA (+2,2), sigla de cidade

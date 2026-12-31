@@ -10,6 +10,10 @@ Regras do autor:
   * Nome que já começa por outro tipo (UPA X, Hospital X, Santa Casa X…): o nome inteiro, como está.
   * Nome sem tipo ("DIAGNOSTICO", "APAE"): um tipo qualquer antes do nome ("laboratório Diagnóstico").
   * Nome que se repete em mais de um município só vale se o post também citar o município da unidade;
+  * Nome genérico (revisão de 2026-12-31): só o tipo e qualificadores como "municipal", "regional",
+    "de misericórdia" ("HOSPITAL MUNICIPAL", "SANTA CASA DE MISERICORDIA", "POLICLINICA MUNICIPAL") só vale
+    com o município da unidade citado, mesmo que seja único em MG. Esses nomes existem em todo o país:
+    "Hospital Municipal de NH" (Novo Hamburgo, RS) caía no Hospital Municipal de Governador Valadares;
 - `municipio`: o texto cita um termo de serviço (P1) e o nome de um município de MG como palavra inteira.
   Nome ambíguo (municipios_ambiguos.csv) só vale com "MG" ou "Minas" no texto. Apelidos (BH, JF, Moc, Udi)
   contam como o nome do município (decisão do autor, 2026-12-14);
@@ -60,6 +64,10 @@ QUALIFICA_MG = _chaves("mg", "minas")
 GRAMATICAIS = frozenset(
     "a o as os e de do da dos das em no na nos nas ao aos para pra pro por pelo pela com sem sob "
     "um uma que se i ii iii iv v".split())
+# Qualificadores que não distinguem uma unidade de outras do mesmo tipo em outras cidades.
+QUALIFICADORES_GENERICOS = frozenset(
+    "municipal municipais regional estadual geral central publico publica popular filantropico filantropica "
+    "misericordia caridade beneficente basica saude familia".split())
 APELIDOS: dict[str, str] = {"BH": "3106200", "JF": "3136702", "Moc": "3143302", "Udi": "3170206"}
 
 
@@ -94,6 +102,7 @@ class Vinculo:
 class _Entrada:
     unidade: Unidade
     modo: str          # 'ab' (tipo AB antes) | 'livre' (nome já tem tipo) | 'tipo' (qualquer tipo antes)
+    generico: bool = False
 
 
 def _tipo_no_inicio(k: tuple[str, ...], tipos: frozenset[tuple[str, ...]]) -> tuple[str, ...] | None:
@@ -110,6 +119,13 @@ def entrada_unidade(nome: str) -> tuple[tuple[str, ...], str] | None:
     if (t := _tipo_no_inicio(k, TIPOS_OUTROS)) is not None:
         return (k, "livre") if _identifica(k[len(t):]) else None
     return (k, "tipo") if _identifica(k) else None
+
+
+def nome_generico(nome: str) -> bool:
+    """O nome, sem o tipo do começo, só tem qualificadores genéricos e palavras gramaticais."""
+    k = chave(nome)
+    t = _tipo_no_inicio(k, TIPOS)
+    return all(w in QUALIFICADORES_GENERICOS or w in GRAMATICAIS for w in k[len(t or ()):])
 
 
 def _identifica(resto: tuple[str, ...]) -> bool:
@@ -135,7 +151,7 @@ class Gazetteer:
         por_chave: dict[tuple[str, ...], list[_Entrada]] = defaultdict(list)
         for u in unidades:
             if (e := entrada_unidade(u.nome)) is not None:
-                por_chave[e[0]].append(_Entrada(u, e[1]))
+                por_chave[e[0]].append(_Entrada(u, e[1], nome_generico(u.nome)))
         self.uni_por_chave = dict(por_chave)
         self.municipio_do_ponto = municipio_do_ponto
 
@@ -173,7 +189,8 @@ def _tipo_antes(toks: tuple[str, ...], ini: int, tipos: frozenset[tuple[str, ...
 
 def _unidade_citada(toks: tuple[str, ...], gaz: Gazetteer, cds_citados: set[str]) -> Unidade | None:
     for ini, fim, entradas in encontrar(toks, gaz.uni_por_chave):
-        validas = [e.unidade for e in entradas if _vale(toks, ini, toks[ini:fim], e.modo, gaz)]
+        validas = [e.unidade for e in entradas if _vale(toks, ini, toks[ini:fim], e.modo, gaz)
+                   and (not e.generico or e.unidade.cd_municipio in cds_citados)]
         if len({u.cd_municipio for u in validas}) > 1:
             validas = [u for u in validas if u.cd_municipio in cds_citados]
         if len(validas) == 1:

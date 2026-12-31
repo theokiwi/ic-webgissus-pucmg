@@ -14,14 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from etl.sentimentos.banco import FUSO, POLOS, aplicar_schema  # noqa: E402
 from etl.sentimentos.relevancia import trecho_relevante  # noqa: E402
 from etl.sentimentos.sentimento import polos_presentes  # noqa: E402
-from etl.sentimentos.termos import encontrar_termos  # noqa: E402
-from etl.sentimentos.texto import tokens  # noqa: E402
 
 
 def revisar(con: psycopg.Connection, aplicar: bool) -> None:
     if aplicar:
         aplicar_schema(con)
-    # Um comentário pode ter herdado os termos do vídeo, que não é armazenado.
     linhas = con.execute(f"""
         SELECT rede, id_externo, texto, termos, cd_municipio, cnes, classe, polaridade,
                emocoes, (criado_em AT TIME ZONE '{FUSO}')::date
@@ -31,8 +28,7 @@ def revisar(con: psycopg.Connection, aplicar: bool) -> None:
     """).fetchall()
     excluidos = 0
     for rede, chave, texto, termos, cd, cnes, classe, pol, emo, dia in linhas:
-        herdado = bool(termos and not encontrar_termos(tokens(texto)))
-        if trecho_relevante(texto, contexto_saude=bool(cnes or herdado)):
+        if trecho_relevante(texto):
             continue
         excluidos += 1
         if not aplicar:
