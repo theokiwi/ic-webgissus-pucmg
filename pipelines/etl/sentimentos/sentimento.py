@@ -7,18 +7,23 @@
     seguinte quando o negador NÃO está no léxico. Resultado: "Não gostei" saía positivo. Os negadores
     saem do léxico de valência e passam a só inverter;
   * léxico de saúde (lexico_saude.tsv): palavras de reclamação/elogio de atendimento que faltam no LeIA.
+- Correções aprovadas pelo autor (2026-12-31):
+  * as palavras do assunto (termos de serviço e tipos de unidade) não têm valência: o LeIA, traduzido do
+    inglês, dá nota positiva a "pronto" e "socorro" (pronto-socorro) e a "popular" (farmácia popular);
+  * o léxico de saúde aceita expressões ("sem medico", "ninguem atendendo"), sem acento e em minúsculas.
 - Emoções (Hourglass, P5): NRC EmoLex em português (emocoes.py); nulas se o léxico não estiver presente.
 """
 
 from __future__ import annotations
 
 import csv
+import re
 from functools import cache
 from pathlib import Path
 
 from etl.sentimentos import emocoes as nrc
 from etl.sentimentos.termos import dicionario as termos_servico
-from etl.sentimentos.texto import limpar, tokens
+from etl.sentimentos.texto import limpar, sem_acento, tokens
 from etl.sentimentos.vinculo import GRAMATICAIS, TIPOS
 
 LEXICO_SAUDE = Path(__file__).with_name("lexico_saude.tsv")
@@ -47,13 +52,46 @@ def _analisador():
     a = SentimentIntensityAnalyzer()
     for negador in NEGATE:
         a.lexicon.pop(negador, None)
-    a.lexicon.update(lexico_saude())
+    saude = lexico_saude()
+    # Valor 0 no léxico de saúde tira a palavra do léxico. Uma palavra com valência 0 em caixa alta ("NH")
+    # ainda receberia a ênfase de maiúsculas do VADER, que nesse caso sai negativa.
+    for palavra in (*palavras_do_assunto(), *(p for p, v in saude.items() if v == 0)):
+        a.lexicon.pop(palavra, None)
+    a.lexicon.update({p.replace(" ", "_"): v for p, v in saude.items() if v != 0})
+    # As expressões já trazem a negação ("sem medico"): um "não" até 3 palavras antes não as inverte
+    # ("não tinha médico, sem médico de novo" saía positivo).
+    expressoes = {p.replace(" ", "_") for p in saude if " " in p}
+    negacao = a._negation_check
+
+    def _negacao(valence, palavras, inicio, i):
+        return valence if str(palavras[i]).lower() in expressoes else negacao(valence, palavras, inicio, i)
+
+    a._negation_check = _negacao
     return a
+
+
+@cache
+def _expressoes() -> tuple[tuple[re.Pattern[str], str], ...]:
+    """Expressões do léxico de saúde, da mais longa à mais curta, e o token que as representa."""
+    frases = sorted((p for p in lexico_saude() if " " in p), key=len, reverse=True)
+    padroes = []
+    for f in frases:
+        corpo = r"\s+".join(re.escape(w) for w in f.split())
+        padroes.append((re.compile(r"\b" + corpo + r"\b", re.I), f.replace(" ", "_")))
+    return tuple(padroes)
+
+
+def _preparar(texto: str) -> str:
+    # O LeIA também tira os acentos; aqui isso vem antes para as expressões casarem. A caixa alta fica.
+    t = sem_acento(limpar(texto))
+    for padrao, token in _expressoes():
+        t = padrao.sub(token, t)
+    return t
 
 
 def polaridade(texto: str) -> float:
     """`compound` do LeIA sobre o texto sem URLs e menções."""
-    return round(float(_analisador().polarity_scores(limpar(texto))["compound"]), 4)
+    return round(float(_analisador().polarity_scores(_preparar(texto))["compound"]), 4)
 
 
 def classe(compound: float) -> str:

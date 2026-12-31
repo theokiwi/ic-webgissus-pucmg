@@ -10,7 +10,7 @@ from etl.sentimentos.processamento import AMBIGUOS_CSV, municipios_ambiguos, pro
 from etl.sentimentos.sentimento import classe, polaridade, polos_presentes
 from etl.sentimentos.termos import TERMOS, encontrar_termos, termos_de_busca
 from etl.sentimentos.texto import encontrar, idioma_provavel, tokens
-from etl.sentimentos.vinculo import Gazetteer, Municipio, Unidade, entrada_unidade, vincular
+from etl.sentimentos.vinculo import Gazetteer, Municipio, Unidade, entrada_unidade, nome_generico, vincular
 
 # ------------------------------------------------------------------ texto
 def test_tokens_sem_acento_maiusculas_urls_e_mencoes():
@@ -54,6 +54,7 @@ UNIDADES = [
     Unidade("0000006", "DIAGNOSTICO", "3126703", -43.8, -16.4),
     Unidade("0000007", "UBS CONTAGEM", "3118601", -44.06, -19.93),
     Unidade("0000008", "UBS", "3106200", -43.9, -19.9),
+    Unidade("0000009", "HOSPITAL MUNICIPAL", "3106705", -44.2, -19.97),   # único em MG, mas genérico
 ]
 
 
@@ -203,7 +204,7 @@ def test_post_em_outra_lingua():
 
 
 def test_comentario_herda_o_vinculo_do_video():
-    p = Post("youtube", "comentario:1", "u", "Maria", "Que absurdo, 6 horas esperando", AGORA,
+    p = Post("youtube", "comentario:1", "u", "Maria", "Que absurdo, 6 horas esperando atendimento", AGORA,
              contexto="UPA de Betim lotada\nReportagem")
     r = processar(p, _gaz(), AGORA)
     assert (r.vinculo.tipo, r.vinculo.cd_municipio, r.termos) == ("municipio", "3106705", ["UPA"])
@@ -292,3 +293,44 @@ def test_acidente_nao_define_polaridade_do_atendimento():
 def test_comentario_nao_herda_avaliacao_do_video():
     p = Post("youtube", "comentario:2", "u", "Maria", "Que absurdo", AGORA, contexto="UPA de Betim lotada")
     assert processar(p, _gaz(), AGORA) == "sem_relevancia"
+
+
+# ------------------------------------------------------------------ revisão de 2026-12-31
+@pytest.mark.parametrize("texto", [
+    "A noticia que eu estava mais esperando, posso ficar tranquilo agora",
+    "😂😂 recarnacao 😂 kk e falar com olho fechado 😅😂",
+    "Antes ele dizia que não chegou a ver nada. Que só ouviu o relato de um médico amigo dele",
+    "O povo de MG está mais preocupado com outras coisas do que com infraestrutura",
+    "Que absurdo, 6 horas esperando",
+])
+def test_comentario_precisa_falar_do_servico(texto):
+    p = Post("youtube", "comentario:3", "u", "Maria", texto, AGORA, contexto="UPA de Betim lotada")
+    assert processar(p, _gaz(), AGORA) == "sem_relevancia"
+
+
+def test_nome_generico_exige_o_municipio_mesmo_unico_em_mg():
+    assert nome_generico("HOSPITAL MUNICIPAL") and nome_generico("SANTA CASA DE MISERICORDIA")
+    assert not nome_generico("HOSPITAL JULIA KUBITSCHEK") and not nome_generico("FARMACIA DE MINAS")
+    assert _v("Atrasos no Hospital Municipal de NH") is None
+    assert _v("Hospital Municipal de Betim está lotado") == ("unidade", "3106705", "0000009")
+
+
+@pytest.mark.parametrize("texto", [
+    "Anexos 2 e 3 do Hospital Municipal de NH: atrasos e previsões não confirmadas",
+    "Médico nenhum atendendo ontem",
+    "Cheguei no posto e não tinha médico, sem médico de novo",
+    "Consulta cancelada de novo no pronto-socorro",
+])
+def test_reclamacoes_saem_negativas(texto):
+    assert polaridade(texto) <= -0.05
+
+
+@pytest.mark.parametrize("texto", ["Pronto-socorro de Betim", "Farmácia popular", "Hospital Municipal de NH",
+                                   "Timóteo: UBSs fechadas no Natal", "não é um total oficial fechado"])
+def test_nomes_dos_servicos_nao_tem_valencia(texto):
+    assert polaridade(texto) == 0
+
+
+def test_relato_sem_termo_mas_com_palavra_de_atendimento():
+    r = processar(_post("Meu médico de recesso. Médico nenhum atendendo ontem. Caps fechado em Betim"), _gaz(), AGORA)
+    assert not isinstance(r, str) and r.classe == "negativo"

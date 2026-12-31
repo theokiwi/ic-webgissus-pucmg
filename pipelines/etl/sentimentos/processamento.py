@@ -41,7 +41,8 @@ def processar(post: Post, gaz: Gazetteer, agora: datetime) -> Registro | str:
 
     Só entra post criado dentro da janela de retenção. Assim um post já expurgado e visto de novo
     não é somado duas vezes nos agregados. Texto reconhecido como espanhol ou inglês fica de fora
-    (o léxico é de português). Sem vínculo próprio, vale o do contexto (o vídeo de um comentário).
+    (o léxico é de português). Sem vínculo próprio, vale o do contexto (o vídeo de um comentário),
+    mas a relevância precisa estar no próprio texto (relevancia.py).
     """
     if post.criado_em < agora - RETENCAO:
         return "fora_janela"
@@ -56,7 +57,7 @@ def processar(post: Post, gaz: Gazetteer, agora: datetime) -> Registro | str:
         achados = achados or encontrar_termos(ctx)
     if v is None:
         return "sem_vinculo"
-    trecho = trecho_relevante(post.texto, contexto_saude=bool(v.cnes or (post.contexto and achados)))
+    trecho = trecho_relevante(post.texto)
     if not trecho:
         return "sem_relevancia"
     pol = polaridade(trecho)
