@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { COR_PROTEGIDA, USO_SOLO, VIAS } from '../../core/camadas-osm';
 import { EXAGEROS, PreferenciasMapaService, type CamadasOsm } from '../../core/preferencias-mapa.service';
-import { VersaoService } from '../../core/versao.service';
 import { DeslizanteComponent } from '../../shared/deslizante.component';
 import { RuaService } from '../rua/rua.service';
 
@@ -72,7 +71,7 @@ import { RuaService } from '../rua/rua.service';
               <button type="button" [attr.aria-pressed]="o().base === 'ruas'" (click)="prefs.definir3d('base', 'ruas')">Ruas</button>
             </div>
             <label class="interruptor">
-              {{ versao.completa() ? 'Prédios fotorrealistas (Google)' : 'Prédios (OpenStreetMap)' }}
+              Prédios 3D
               <input type="checkbox" role="switch" [checked]="o().predios" (change)="prefs.definir3d('predios', !o().predios)" />
             </label>
             <app-deslizante rotulo="Exagero do relevo" [valor]="exageros.indexOf($any(o().exagero))" [min]="0" [max]="exageros.length - 1"
@@ -86,14 +85,6 @@ import { RuaService } from '../rua/rua.service';
             }
           </fieldset>
         }
-
-        <fieldset>
-          <legend>Versão</legend>
-          <div class="segmentado">
-            <button type="button" [attr.aria-pressed]="versao.versao() === 'gratuita'" (click)="versao.escolher('gratuita')">Gratuita</button>
-            <button type="button" [attr.aria-pressed]="versao.versao() === 'completa'" (click)="versao.escolher('completa')">Completa</button>
-          </div>
-        </fieldset>
       </section>
     }
   `,
@@ -134,7 +125,6 @@ import { RuaService } from '../rua/rua.service';
 })
 export class ControlesMapaComponent {
   protected readonly prefs = inject(PreferenciasMapaService);
-  protected readonly versao = inject(VersaoService);
   protected readonly rua = inject(RuaService);
 
   readonly girando = input(false);

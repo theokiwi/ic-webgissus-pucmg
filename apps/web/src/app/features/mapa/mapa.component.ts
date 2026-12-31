@@ -22,7 +22,6 @@ import { RuaComponent } from '../rua/rua.component';
 import { RuaService } from '../rua/rua.service';
 import type { AcoesMapa, ControladorMapa, EventosMapa } from './controlador';
 import { ControlesMapaComponent } from './controles-mapa.component';
-import { EscolhaVersaoComponent } from './escolha-versao.component';
 import { ZOOM_MINIMO_SETORES } from '../../core/setores';
 import { bboxDoCirculo } from '../../core/geojson';
 import { BarraComponent, type ItemBarra } from '../../shared/barra.component';
@@ -53,7 +52,6 @@ const pediuDados = (doc: Document): boolean => new URLSearchParams(doc.location?
     FichaComponent,
     ControlesMapaComponent,
     RuaComponent,
-    EscolhaVersaoComponent,
   ],
   template: `
     <app-barra [ativo]="secao()" [noMapa]="true" (escolher)="irPara($event)" />
@@ -125,12 +123,6 @@ const pediuDados = (doc: Document): boolean => new URLSearchParams(doc.location?
 
     @defer (when rua.alvo()) {
       <app-rua />
-    }
-
-    @if (mostrarEscolhaVersao()) {
-      @defer {
-        <app-escolha-versao />
-      }
     }
 
     @if (estado.erroGeral() ?? erroMapa(); as msg) {
@@ -213,11 +205,8 @@ export class MapaComponent {
   protected readonly pronto = signal(false);
   protected readonly girando = signal(false);
   protected readonly aviso = signal<string | null>(null);
-  /** Só depois da hidratação (o SSR não sabe a versão escolhida no aparelho). */
+  /** Só depois da hidratação: o SSR não tem WebGL nem localStorage. */
   private readonly renderizado = signal(false);
-  protected readonly mostrarEscolhaVersao = computed(
-    () => this.renderizado() && this.versao.escolhendo(),
-  );
   protected motorAtivo: Motor | null = null;
   private geracao = 0;
   private temporizadorAviso?: ReturnType<typeof setTimeout>;

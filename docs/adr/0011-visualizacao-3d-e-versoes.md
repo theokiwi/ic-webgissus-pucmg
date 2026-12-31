@@ -113,3 +113,11 @@ Mesmo computador e roteiro (10 s, uma rodada de cada, em seguida):
 
 ### O que se perde na gratuita
 A imagem de satélite tem 10 m por pixel (a do Bing era mais nítida de perto) e não há globo nem sombras projetadas. Para voltar atrás, basta o `MapaComponent` pedir o motor `cesium` também na versão gratuita.
+
+## Atualização (2026-12-31): só a versão completa
+
+**Decisão do autor:** todos usam a versão completa (CesiumJS, imagem Bing e prédios fotorrealistas do Google, via Cesium ion). A tela de escolha, o botão "Versão" e o parâmetro `?versao=` saíram; a escolha antiga guardada no aparelho é ignorada.
+
+- **3D leve continua só como reserva:** quando o ion recusa o token no endereço ou o Cesium não abre no aparelho, o site avisa e mostra o 3D leve (MapLibre), como antes.
+- **Custos:** o ion segue no plano Community, sem cartão. A cota de 1.000 sessões por mês dos prédios do Google vale para todos os visitantes; quando acaba, entram os prédios do OpenStreetMap.
+- **Celular:** o autor relatou que a completa "não abre direito" no celular. Ainda sem diagnóstico (no Chromium emulado ela abre).
