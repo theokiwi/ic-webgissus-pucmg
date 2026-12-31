@@ -6,7 +6,7 @@ primary_region = 'iad'
 
 [env]
   TILES_DIR = '/data/tiles'
-  CORS_ORIGIN = 'https://webgissus-mg.fly.dev'
+  CORS_ORIGIN = 'https://saudemg.fly.dev'
   VALHALLA_URL = 'http://webgissus-mg-rotas.flycast'
   PG_POOL_MAX = '5'
 

@@ -13,6 +13,12 @@ O site se chamava "WebGIS SUS-MG". O autor decidiu trocar o nome: por questões 
 - **Ícone:** coração em forma de alfinete de mapa, com uma cruz. Desenho próprio, gerado por `apps/web/scripts/gerar-imagens.mjs`, inclusive o `favicon.ico`.
 
 ## O que não mudou
-- **Endereço, por enquanto:** `webgissus-mg.fly.dev` ainda contém "sus". O autor escolheu ir para um endereço novo na Fly, ainda não criado. A troca exige outro app na Fly, um token do Cesium ion para o endereço novo e QR codes novos.
-- **Nomes internos:** banco `webgissus`, pacote `@webgissus/domain`, imagens Docker, chaves do `localStorage` e apps da Fly. Não aparecem na interface.
+- **Nomes internos da Fly:** só o app do site mudou de nome (ver "Atualização" abaixo). API, rotas, coleta e banco continuam `webgissus-mg-*`, porque não aparecem para o público.
+- **Nomes internos:** banco `webgissus`, pacote `@webgissus/domain`, imagens Docker, chaves do `localStorage` e os apps privados da Fly. Não aparecem na interface.
 - **ADRs antigos** mantêm o nome da época.
+
+## Atualização (2026-12-31): endereço `saudemg.fly.dev`
+- **Decisão do autor:** o endereço público passa de `webgissus-mg.fly.dev` para **`https://saudemg.fly.dev`**.
+- **Como:** a Fly não renomeia apps. O site vai para um app novo, `saudemg`, que o `infra/fly/deploy.sh site` cria no primeiro deploy. Mudaram `infra/fly/site.toml` (app, `PUBLIC_URL`, `NG_ALLOWED_HOSTS`) e o `CORS_ORIGIN` de `infra/fly/api.toml`, por isso a API também precisa de um novo deploy.
+- **Feito em 2026-12-31:** app `saudemg` criado e publicado; API republicada com a mesma imagem e o `CORS_ORIGIN` novo; segredo `CESIUM_ION_TOKEN` da API trocado pelo token `saudemgfly` do ion, que só aceita `https://saudemg.fly.dev` (o site antigo passa a cair no 3D leve); QR codes novos em `data/divulgacao`.
+- **App antigo:** o autor decidiu desligar. `webgissus-mg` ficou sem máquinas (`fly scale count 0`), mas o app não foi apagado. Para religar, basta um deploy com o `site.toml` antigo. Os QR codes impressos com o endereço antigo deixam de funcionar.

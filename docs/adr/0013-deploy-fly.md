@@ -14,7 +14,7 @@ Restrição encontrada: a Fly **não tem região na América do Sul** (só iad, 
 
 | Peça | App Fly | Rede | Imagem | Máquina |
 |---|---|---|---|---|
-| Site (Angular SSR + proxy `/api` e `/tiles`) | `webgissus-mg` | pública, `https://webgissus-mg.fly.dev` | `apps/web/Dockerfile` | shared-1x, 512 MB, 1 sempre ligada |
+| Site (Angular SSR + proxy `/api` e `/tiles`) | `saudemg` (antes `webgissus-mg`, ADR 0016) | pública, `https://saudemg.fly.dev` | `apps/web/Dockerfile` | shared-1x, 512 MB, 1 sempre ligada |
 | API NestJS + PMTiles | `webgissus-mg-api` | só Flycast (`webgissus-mg-api.flycast`) | `infra/fly/api.Dockerfile` (tiles dentro) | shared-1x, 512 MB, 1 sempre ligada |
 | Valhalla | `webgissus-mg-rotas` | só Flycast | `infra/fly/rotas.Dockerfile` (tiles dentro) | shared-1x, 2 GB, sempre ligada desde 2026-12-29 |
 | PostGIS | cluster `webgissus-mg-pg` (Managed Postgres) | rede privada | — | plano Developer, Postgres 18 + PostGIS 3.6 |
@@ -35,7 +35,7 @@ Restrição encontrada: a Fly **não tem região na América do Sul** (só iad, 
 fly auth login                        # uma vez (flyctl em ~/.fly/bin)
 pnpm banco:publicar:fly               # após cada carga do ETL: banco local → Fly
 pnpm deploy:fly                       # tudo; ou: pnpm deploy:fly api site
-fly logs -a webgissus-mg-api          # logs; idem para -rotas, -coleta e webgissus-mg
+fly logs -a webgissus-mg-api          # logs; idem para -rotas, -coleta e saudemg (site)
 ```
 
 `.env.fly` (não versionado) guarda `FLY_MPG_CLUSTER` e `FLY_MPG_PROXY_URL`. Segredos ficam na Fly (`fly secrets list -a <app>`): `DATABASE_URL` e os tokens do 3D na API; `DATABASE_URL` e as credenciais das redes na coleta.

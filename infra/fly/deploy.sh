@@ -49,7 +49,11 @@ deploy_api() {
 }
 
 deploy_site() {
-  echo "▸ site (SSR)"
+  # O endereço público é o nome do app (ADR 0016). A Fly não renomeia apps: o primeiro deploy cria o app.
+  local app
+  app="$(sed -nE "s/^app = '([^']+)'.*/\1/p" "$RAIZ/infra/fly/site.toml")"
+  fly status -a "$app" >/dev/null 2>&1 || fly apps create "$app"
+  echo "▸ site (SSR) em $app"
   fly deploy . -c "$RAIZ/infra/fly/site.toml" --dockerfile "$RAIZ/apps/web/Dockerfile" \
     --remote-only --ha=false
 }
@@ -83,4 +87,4 @@ for p in "${PARTES[@]}"; do
   esac
 done
 
-echo "▸ pronto: https://webgissus-mg.fly.dev"
+echo "▸ pronto: https://saudemg.fly.dev"
